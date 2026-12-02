@@ -79,6 +79,16 @@ one should mean knowing the others.
 - **Be sparing with Overpass.** It is a free public service with a usage policy. This is also why
   the handler validates `icao` before spending a query, and why the local mock exists.
 
+## Versions and pull requests
+
+Title every PR as a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) (`feat: …`,
+`fix(scope): …`, `feat!: …`) and never edit `version` in `package.json`. The `version` check sets it on
+the PR from `main` and the title: `feat` raises the minor version, a `!` before the colon the major
+version, and every other type (`build`, `chore`, `ci`, `docs`, `fix`, `perf`, `refactor`, `revert`,
+`style`, `test`) the patch version. Any other title fails the check. It commits to the PR branch, and
+after each merge to `main` the `update-pull-requests` workflow merges `main` into every open PR, so pull
+before you push. PRs are squashed under their title.
+
 ## Verifying a change
 
 Everything runs in Docker, in the `app` service. All four are CI gates:
