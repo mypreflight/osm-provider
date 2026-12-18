@@ -28,15 +28,41 @@ export const TIMING = {
   deadlineMs: DEADLINE_MS,
 } as const;
 
-/** Public mirrors, tried in order. Overpass is free, so be polite about it. */
+/**
+ * Public mirrors, tried in order. Overpass is free, so be polite about it.
+ * The order is what the function actually gets from Lambda, not reputation:
+ * overpass-api.de comes last because connecting to it from Lambda times out
+ * more often than not, which costs a connect timeout before the next mirror.
+ */
 export const DEFAULT_OVERPASS_URLS = [
-  "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
+  "https://overpass-api.de/api/interpreter",
 ];
 
 const RETRYABLE_STATUS = new Set([429, 502, 503, 504]);
+
+/**
+ * Failures before Overpass sees the request: the host can't be resolved or
+ * reached. Asking it again a second later only spends another connect timeout
+ * (10s in Node's fetch), so the client moves on to the next mirror instead.
+ */
+const UNREACHABLE_CODES = new Set([
+  "UND_ERR_CONNECT_TIMEOUT",
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
+
+/** fetch rejects with a `TypeError` whose cause carries the network error's code. */
+export function isUnreachable(error: unknown): boolean {
+  const cause = error instanceof Error ? error.cause : undefined;
+
+  return typeof cause === "object" && cause !== null && "code" in cause && UNREACHABLE_CODES.has(String(cause.code));
+}
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -133,7 +159,7 @@ export class OverpassClient {
         }
 
         if (index < this.urls.length - 1) {
-          this.logger.warn(`Overpass mirror ${url} is unavailable; trying the next one.`);
+          this.logger.warn(`Overpass mirror ${url} is unavailable (${describeError(error)}); trying the next one.`);
         } else {
           this.logger.error(`Every Overpass mirror failed. The last said: ${describeError(error)}`);
         }
@@ -179,6 +205,10 @@ export class OverpassClient {
         }
       } catch (error) {
         lastError = error;
+
+        if (isUnreachable(error)) {
+          break;
+        }
       }
 
       if (attempt < ATTEMPTS_PER_MIRROR) {

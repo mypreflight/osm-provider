@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { areaQuery, aroundQuery, DEFAULT_OVERPASS_URLS, TIMING } from "./client";
+import { areaQuery, aroundQuery, DEFAULT_OVERPASS_URLS, OverpassClient, TIMING } from "./client";
+import type { OsmElement } from "./osm.types";
 
 const LAMBDA_TF = join(__dirname, "..", "infra", "lambda.tf");
 
@@ -49,6 +50,59 @@ describe("mirrors", () => {
   it.each(DEFAULT_OVERPASS_URLS)("%s is an absolute interpreter endpoint", (url) => {
     expect(() => new URL(url)).not.toThrow();
     expect(url).toMatch(/\/interpreter$/);
+  });
+});
+
+describe("moving between mirrors", () => {
+  const FIRST = "https://first.example/api/interpreter";
+  const SECOND = "https://second.example/api/interpreter";
+  const RUNWAY: OsmElement = { type: "way", id: 1, tags: { aeroway: "runway" } };
+
+  const client = new OverpassClient({ urls: [FIRST, SECOND], userAgent: "osm-provider-spec" });
+
+  let fetchSpy: jest.SpiedFunction<typeof fetch>;
+
+  afterEach(() => fetchSpy.mockRestore());
+
+  function answer(status: number): Response {
+    return new Response(JSON.stringify({ elements: [RUNWAY] }), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  /** What Node's fetch rejects with when it never reaches the host. */
+  function unreachable(code: string): TypeError {
+    return new TypeError("fetch failed", { cause: Object.assign(new Error("connect failed"), { code }) });
+  }
+
+  function callsTo(url: string): number {
+    return fetchSpy.mock.calls.filter(([target]) => target === url).length;
+  }
+
+  it.each(["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "ENOTFOUND"])(
+    "leaves a mirror it can't reach (%s) after one try",
+    async (code) => {
+      fetchSpy = jest.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+        if (url === FIRST) {
+          throw unreachable(code);
+        }
+
+        return answer(200);
+      });
+
+      await expect(client.queryAerodrome("EFHK")).resolves.toEqual([RUNWAY]);
+      expect(callsTo(FIRST)).toBe(1);
+      expect(callsTo(SECOND)).toBe(1);
+    },
+  );
+
+  it("asks a mirror that answered with an error once more before moving on", async () => {
+    fetchSpy = jest.spyOn(globalThis, "fetch").mockResolvedValueOnce(answer(504)).mockResolvedValueOnce(answer(200));
+
+    await expect(client.queryAerodrome("EFHK")).resolves.toEqual([RUNWAY]);
+    expect(callsTo(FIRST)).toBe(2);
+    expect(callsTo(SECOND)).toBe(0);
   });
 });
 
