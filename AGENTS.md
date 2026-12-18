@@ -53,6 +53,13 @@ one should mean knowing the others.
   the caller gets an opaque error instead of the `502` this function would have sent.
   `client.spec.ts` reads `infra/lambda.tf` and asserts it — do not restate the number, and do not
   lower the timeout without lowering the deadline.
+- **The mirror order comes from the function's logs.** `DEFAULT_OVERPASS_URLS` starts with the
+  mirror the function actually reaches from Lambda, not the canonical overpass-api.de: in December
+  2026 connecting to overpass-api.de from Lambda timed out on nearly every pull, which cost about
+  23 seconds before the next mirror and pushed pulls past the backend's wait. A mirror the
+  function can't reach at all (DNS, refused, connect timeout) is left after one try, because a
+  second try only costs another connect timeout; any answer, even an error, still gets its retry.
+  Reorder the list from the Lambda's log group (`/aws/lambda/osm-provider`), not by reputation.
 - **Airports are enriched, never created.** OpenStreetMap has no city, country, timezone or
   continent, so an airport must already exist in the platform to be upgraded.
 - **Baselines are placeholders, not facts.** Fields the API requires and OSM cannot supply get
