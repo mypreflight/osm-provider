@@ -64,7 +64,8 @@ export interface DisplacedThreshold {
 export interface AirportRunway {
   designator: string;
   length: number;
-  width: number;
+  isLengthMeasured?: boolean;
+  width?: number;
   magneticHeading: number;
   trueHeading: number;
   elevation?: number;
@@ -229,7 +230,7 @@ export type Windsock = MappedPoint;
 /** `path` runs away from the runway. `runway` is the direction that rolls onto it, null when that direction isn't in use. */
 export interface Stopway extends MappedElement {
   runway: string | null;
-  width: number;
+  width: number | null;
   path: Coordinates[];
 }
 

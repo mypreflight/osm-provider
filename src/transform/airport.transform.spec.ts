@@ -107,8 +107,6 @@ describe("runways", () => {
   });
 
   it.each([
-    ["no length", { aeroway: "runway", ref: "09/27", width: "45" }],
-    ["no width", { aeroway: "runway", ref: "09/27", length: "4000" }],
     ["no ref", { aeroway: "runway", length: "4000", width: "45" }],
     ["an out-of-range designator", { aeroway: "runway", ref: "99", length: "4000", width: "45" }],
   ])("skips a runway with %s", (_label, tags) => {

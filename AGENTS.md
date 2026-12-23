@@ -87,6 +87,11 @@ one should mean knowing the others.
   runway starts at the pavement instead, and `displacedThreshold.runwayStart` and `length` are what it needs to say so.
   Mappers tag the main piece `displaced_threshold` as well now and then (07C/25C in Hong Kong), which is why the longest
   piece is the runway when every piece claims to be displaced.
+- **A runway without a `length` or `width` is still reported.** Nobody tagged one or both on any runway of Philadelphia,
+  Oslo or Cincinnati, and skipping them left those airports without runways and nothing saying so. A missing length is
+  measured along the pavement and marked `isLengthMeasured`, so the backend never puts it over a surveyed one. A missing
+  width is left out, never guessed: what to draw instead belongs to the web app. Pieces of one runway in one line (17/35
+  in Philadelphia) are joined first, or the length and the thresholds would be those of one piece.
 - **Elements keep their OpenStreetMap id and nothing is drawn here.** The backend matches a later pull by `id`, so an
   element someone moved by hand is recognised. Line widths, smoothing and label places belong to the web app.
 - **Stands and gates stay separate.** An OSM `parking_position` is the apron stand; a `gate` is the
