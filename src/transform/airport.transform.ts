@@ -10,14 +10,16 @@ import type {
   GroundSection,
 } from "../types";
 import { elementRing, englishName, humanText, nodeLocation } from "./element";
-import { buildGround } from "./ground.transform";
+import { buildGround, osmId } from "./ground.transform";
 import { deriveTerminalShortName, shortenAirportName, uniqueShortName } from "./names";
 import { buildRunways } from "./runway.transform";
 import { locateStands, type StandPosition } from "./stand.transform";
 
 /** Carries the geometry the terminal assignment needs, alongside the record. */
 export interface TransformedTerminal {
-  osmId: number;
+  id: string;
+  /** False when OpenStreetMap gives only a `ref`, a building number rather than what anyone calls it. */
+  isNamed: boolean;
   centroid: Coordinates;
   terminal: AirportTerminal;
 }
@@ -79,7 +81,7 @@ function buildTerminal(element: OsmElement): TransformedTerminal | undefined {
     terminal.shape = ring;
   }
 
-  return { osmId: element.id, centroid, terminal };
+  return { id: osmId(element), isNamed: name !== "", centroid, terminal };
 }
 
 interface NamedPoint {

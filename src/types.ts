@@ -153,7 +153,7 @@ export type TaxiwayColor = (typeof TAXIWAY_COLORS)[number];
 export const HOLDING_POINT_TYPES = ["runway", "ils", "intermediate"] as const;
 export type HoldingPointType = (typeof HOLDING_POINT_TYPES)[number];
 
-export const BUILDING_TYPES = ["hangar", "cargo", "fire-station", "other"] as const;
+export const BUILDING_TYPES = ["hangar", "cargo", "fire-station", "terminal", "other"] as const;
 export type BuildingType = (typeof BUILDING_TYPES)[number];
 
 export const APPROACH_LIGHT_COLORS = ["white", "red"] as const;

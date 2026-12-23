@@ -188,9 +188,11 @@ Some things worth knowing when reading a payload:
   one sits within 100 m, otherwise to the nearest within 100 m — several gates may board onto one stand, and a linked
   stand stops being `remote`.
 - **Terminal assignment goes by footprint, not centroid.** A stand at the far end of a long pier abuts the pier's wall
-  while sitting closer to a small building's centre, so distance is measured to the polygon. Terminals that end up
-  hosting nothing are dropped, and an airport with stands but no mapped terminal gets a single invented `MAIN` one to
-  hang them off.
+  while sitting closer to a small building's centre, so distance is measured to the polygon. An airport with
+  stands but no mapped terminal gets a single invented `MAIN` one to hang them off.
+- **A terminal needs a name, or an aircraft.** Vienna's aircraft all park at the piers, so nothing belongs to Terminal 1
+  or 2, and both are still reported. A terminal building with neither a name nor a stand or gate is answered with the
+  other buildings, as `terminal`, so a map has no hole where it stands.
 
 ## Build, test and deploy
 

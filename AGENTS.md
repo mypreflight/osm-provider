@@ -94,6 +94,12 @@ one should mean knowing the others.
   in Philadelphia) are joined first, or the length and the thresholds would be those of one piece.
 - **Elements keep their OpenStreetMap id and nothing is drawn here.** The backend matches a later pull by `id`, so an
   element someone moved by hand is recognised. Line widths, smoothing and label places belong to the web app.
+- **No terminal building is dropped.** `assembleAirportData` reports a terminal when a stand or gate belongs to it, or
+  when it has a name and is not a part of a reported one. Every other `aeroway=terminal` stays in `buildings` as
+  `terminal`; `buildBuildings` runs before the stands are assigned, so it reports them all and `assembleAirportData`
+  takes the reported ones out. Dropping them left Vienna with a hole between its piers, where Terminals 1 and 2 stand.
+  A `ref` alone is a building number ("113"), not a name. The new records take no stand or gate from another terminal.
+  Without a boundary, the 8 km search reaches neighbouring airports, so there a terminal still needs a stand or gate.
 - **Stands and gates stay separate.** An OSM `parking_position` is the apron stand; a `gate` is the
   boarding door on the terminal wall. They have different coordinates and different fields, and
   collapsing them loses real information.

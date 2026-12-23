@@ -741,7 +741,7 @@
             "items": {
               "$ref": "#/components/schemas/Terminal"
             },
-            "description": "Only terminals hosting at least one stand or gate. A single `MAIN` terminal is invented when an airport has stands but no mapped terminal."
+            "description": "Every terminal a stand or gate belongs to, and every other terminal building with a name of its own. One without either is in `buildings` as `terminal`. A single `MAIN` terminal is invented when an airport has stands but no mapped terminal."
           },
           "parkingPositions": {
             "type": "array",
@@ -1126,9 +1126,10 @@
               "hangar",
               "cargo",
               "fire-station",
+              "terminal",
               "other"
             ],
-            "description": "`cargo` is an OSM warehouse."
+            "description": "`cargo` is an OSM warehouse. `terminal` is a terminal building that is not in `terminals`, because it has no name and no stand or gate belongs to it."
           },
           "outlines": {
             "type": "array",

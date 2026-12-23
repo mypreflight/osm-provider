@@ -180,6 +180,8 @@ describe("buildings", () => {
     [{ aeroway: "hangar" }, "hangar"],
     [{ building: "warehouse" }, "cargo"],
     [{ building: "yes", amenity: "fire_station" }, "fire-station"],
+    [{ aeroway: "terminal", building: "transportation" }, "terminal"],
+    [{ aeroway: "terminal" }, "terminal"],
     [{ building: "office" }, "other"],
   ])("sorts %j as %s", (tags, expected) => {
     expect(build("buildings", way(tags as OsmTags, FOOTPRINT))[0].type).toBe(expected);
@@ -189,7 +191,7 @@ describe("buildings", () => {
     ["a shed", way({ building: "yes" }, box(0.01, 0.005, 0.01005, 0.00505))],
     ["one outside the boundary", way({ building: "yes" }, box(0.06, 0.005, 0.061, 0.006))],
     ["a building site", way({ building: "construction" }, FOOTPRINT)],
-    ["a terminal", way({ aeroway: "terminal", building: "yes" }, FOOTPRINT)],
+    ["a terminal being built", way({ aeroway: "terminal", building: "construction" }, FOOTPRINT)],
   ])("leaves out %s", (_label, element) => {
     expect(build("buildings", element)).toEqual([]);
   });
@@ -199,6 +201,7 @@ describe("buildings", () => {
     const beside = way({ building: "office" }, box(0.0199, 0.005, 0.021, 0.006));
 
     expect(build("buildings", terminal, way({ building: "yes" }, FOOTPRINT), beside)).toMatchObject([
+      { id: `way/${terminal.id}` },
       { id: `way/${beside.id}` },
     ]);
   });
