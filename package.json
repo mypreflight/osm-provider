@@ -1,6 +1,6 @@
 {
   "name": "osm-provider",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "private": true,
   "description": "OpenStreetMap airport infrastructure, served from an AWS Lambda Function URL",
   "author": "oskarbarcz",

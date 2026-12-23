@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import type { Coordinates } from "../types";
 import { assembleAirportData, isEmpty } from "./airport.data";
 import type {
@@ -68,6 +69,7 @@ describe("assembleAirportData", () => {
     expect(data.icaoCode).toBe("EDDF");
     expect(data.name).toBe("Frankfurt");
     expect(data.source).toBe("OpenStreetMap via Overpass");
+    expect(data.readerVersion).toBe(version);
   });
 
   it("assigns each stand to the terminal whose footprint it is nearest", () => {

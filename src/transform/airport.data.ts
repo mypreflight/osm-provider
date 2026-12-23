@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { nearestByPolygon, polygonCentroid } from "../geo";
 import type { AirportData, AirportGate, AirportParkingPosition, Coordinates } from "../types";
 import type { TransformedAirport } from "./airport.transform";
@@ -67,6 +68,7 @@ export function assembleAirportData(transformed: TransformedAirport): AirportDat
     icaoCode: transformed.icaoCode,
     name: transformed.name,
     source: SOURCE,
+    readerVersion: version,
     runways: transformed.runways,
     terminals: terminals.filter((terminal) => hostingTerminals.has(terminal.shortName)),
     parkingPositions,

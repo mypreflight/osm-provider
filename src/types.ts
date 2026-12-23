@@ -269,6 +269,7 @@ export interface AirportData extends Partial<AirportGround> {
   icaoCode: string;
   name: string | null;
   source: string;
+  readerVersion: string;
   location?: Coordinates;
   shape?: Coordinates[];
   runways: AirportRunway[];

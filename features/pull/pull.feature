@@ -14,6 +14,7 @@ Feature: Pulling airport infrastructure from OpenStreetMap
           "icaoCode": "LIPZ",
           "name": "Venice Marco Polo",
           "source": "OpenStreetMap via Overpass",
+          "readerVersion": "@any",
           "location": "@any",
           "shape": "@any",
           "runways": "@any",
@@ -43,6 +44,7 @@ Feature: Pulling airport infrastructure from OpenStreetMap
           "icaoCode": "LIPZ",
           "name": "Venice Marco Polo",
           "source": "OpenStreetMap via Overpass",
+          "readerVersion": "@any",
           "runways": [
             {
               "designator": "04R",
@@ -82,6 +84,7 @@ Feature: Pulling airport infrastructure from OpenStreetMap
           "icaoCode": "LIPZ",
           "name": "Venice Marco Polo",
           "source": "OpenStreetMap via Overpass",
+          "readerVersion": "@any",
           "parkingPositions": [
             {
               "name": "1",
@@ -147,6 +150,7 @@ Feature: Pulling airport infrastructure from OpenStreetMap
           "icaoCode": "LIPZ",
           "name": "Venice Marco Polo",
           "source": "OpenStreetMap via Overpass",
+          "readerVersion": "@any",
           "gates": [
             {
               "name": "1",
