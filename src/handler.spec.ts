@@ -154,11 +154,31 @@ describe("include", () => {
     expect(response.statusCode).toBe(200);
   });
 
+  it("leaves ground detail out unless it is asked for by name", async () => {
+    const queryAerodrome = jest.fn(async () => AIRPORT);
+    const response = await handleRequest({ queryAerodrome } as unknown as OverpassClient, get({ icao: "EDDF" }));
+
+    expect(queryAerodrome).toHaveBeenCalledWith("EDDF", []);
+    expect(Object.keys((response.body as { airport: AirportData }).airport)).not.toContain("taxiways");
+  });
+
+  it("asks the client for the ground sections alone, not for the infrastructure beside them", async () => {
+    const queryAerodrome = jest.fn(async () => AIRPORT);
+    const response = await handleRequest(
+      { queryAerodrome } as unknown as OverpassClient,
+      get({ icao: "EDDF", include: "runways,windsocks,taxiways" }),
+    );
+
+    expect(queryAerodrome).toHaveBeenCalledWith("EDDF", ["taxiways", "windsocks"]);
+    expect((response.body as { airport: AirportData }).airport).toMatchObject({ taxiways: [], windsocks: [] });
+    expect(Object.keys((response.body as { airport: AirportData }).airport)).not.toContain("aprons");
+  });
+
   it("answers 400 for a section it does not know, rather than silently ignoring it", async () => {
-    const response = await handleRequest(clientReturning(AIRPORT), get({ icao: "EDDF", include: "runways,taxiways" }));
+    const response = await handleRequest(clientReturning(AIRPORT), get({ icao: "EDDF", include: "runways,hotels" }));
 
     expect(response.statusCode).toBe(400);
-    expect(response.body).toMatchObject({ error: { message: expect.stringContaining("taxiways") } });
+    expect(response.body).toMatchObject({ error: { message: expect.stringContaining("hotels") } });
   });
 
   it("treats an empty include as no include at all", async () => {

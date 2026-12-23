@@ -72,6 +72,23 @@ one should mean knowing the others.
   to `ref` and then to initials — deliberately, because a table of nicer names for particular
   airports would make `source` a lie about where the name came from. The designator in the name wins
   over `ref`, because a mapper who tags both usually writes `ref=1` beside `name=Terminal 1`.
+- **Ground detail is asked for by name.** The backend pulls without `include` and waits 90 seconds at most, so a pull
+  without it must stay one light query. The ground sections (`GROUND_SECTIONS`) cost a second query (`src/ground.query.ts`)
+  holding only the selectors of the sections named. Never add a section to the default answer, and never ask for
+  `aeroway=navigationaid` as a whole: Frankfurt maps over 10,000 lights and signs under it.
+- **Lights, stopways and antennas are searched around the runways**, not inside the boundary, because they often stand
+  outside the fence. What the wider search picks up from a neighbour is dropped in `ground.transform.ts` when it serves
+  none of this airport's runways. Buildings and building sites are the opposite: without a boundary the 8 km circle
+  holds the whole town, so they are left out there.
+- **Taxiways are read on every pull, though they are answered only on request.** `locateStands` needs them to tell which
+  end of a stand's line the aircraft stops at. Without them, more than half of Hong Kong's stands land on the taxiway,
+  over 100 m from the aircraft, and their gates link to nothing.
+- **A displaced threshold is added, not folded in.** `coordinates` is the landing threshold and always was. The backend's
+  runway starts at the pavement instead, and `displacedThreshold.runwayStart` and `length` are what it needs to say so.
+  Mappers tag the main piece `displaced_threshold` as well now and then (07C/25C in Hong Kong), which is why the longest
+  piece is the runway when every piece claims to be displaced.
+- **Elements keep their OpenStreetMap id and nothing is drawn here.** The backend matches a later pull by `id`, so an
+  element someone moved by hand is recognised. Line widths, smoothing and label places belong to the web app.
 - **Stands and gates stay separate.** An OSM `parking_position` is the apron stand; a `gate` is the
   boarding door on the terminal wall. They have different coordinates and different fields, and
   collapsing them loses real information.

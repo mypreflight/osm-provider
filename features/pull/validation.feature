@@ -31,7 +31,7 @@ Feature: Rejecting a request before it costs an Overpass query
       |       |
 
   Scenario: An include section this provider does not report on
-    When I request the airport "LIPZ" including "runways,taxiways"
+    When I request the airport "LIPZ" including "runways,hotels"
     Then the response status should be 400
     And Overpass should have been queried 0 times
 

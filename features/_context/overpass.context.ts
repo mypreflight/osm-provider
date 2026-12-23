@@ -7,6 +7,7 @@ import {
   aerodromeNode,
   completeAirport,
   gates,
+  groundDetail,
   overpassResponse,
   resetIds,
   runway,
@@ -21,6 +22,9 @@ import {
  */
 const AREA_QUERY = "map_to_area";
 const AROUND_QUERY = "around.a";
+
+/** `->.r;` once encoded: only the ground query keeps the runways in a set of their own. */
+const GROUND_QUERY = ".r%3B";
 
 Before(async () => {
   await reset();
@@ -48,6 +52,14 @@ Given("OpenStreetMap holds the stands {string} and the gates {string}", async (s
       ...gates(split(gateRefs)),
     ]),
   });
+});
+
+Given("OpenStreetMap holds a complete airport with ground detail", async () => {
+  const airport = overpassResponse(completeAirport());
+
+  // The ground query names the area too, so its stub has to be matched first.
+  await stub({ queryContains: GROUND_QUERY, status: 200, body: overpassResponse(groundDetail()) });
+  await stub({ queryContains: AREA_QUERY, status: 200, body: airport });
 });
 
 Given("OpenStreetMap holds nothing", async () => {
@@ -79,6 +91,10 @@ Then("Overpass should have been queried {int} time(s)", async (count: number) =>
 
 Then("Overpass should have been asked for the enclosed area", async () => {
   expect((await queries()).some((query) => query.includes(AREA_QUERY))).toBe(true);
+});
+
+Then("Overpass should have been asked for ground detail", async () => {
+  expect((await queries()).some((query) => query.includes("->.r;"))).toBe(true);
 });
 
 Then("Overpass should have been asked for a radius around the aerodrome", async () => {

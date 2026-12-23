@@ -1,23 +1,19 @@
-import {
-  assembleRings,
-  haversineMeters,
-  initialBearing,
-  largestRing,
-  nearestByPoint,
-  polygonCentroid,
-  ringToCoordinates,
-  thresholdEndpointFor,
-} from "../geo";
-import type { OsmElement, OsmTags } from "../osm.types";
+import { haversineMeters, nearestByPoint, polygonCentroid } from "../geo";
+import type { OsmElement } from "../osm.types";
 import type {
   AirportGate,
+  AirportGround,
   AirportParkingPosition,
   AirportRunway,
   AirportTerminal,
   Coordinates,
-  SurfaceType,
+  GroundSection,
 } from "../types";
+import { elementRing, englishName, humanText, nodeLocation } from "./element";
+import { buildGround } from "./ground.transform";
 import { deriveTerminalShortName, shortenAirportName, uniqueShortName } from "./names";
+import { buildRunways } from "./runway.transform";
+import { locateStands, type StandPosition } from "./stand.transform";
 
 /** Carries the geometry the terminal assignment needs, alongside the record. */
 export interface TransformedTerminal {
@@ -40,6 +36,7 @@ export interface TransformedAirport {
   terminals: TransformedTerminal[];
   parkingPositions: TransformedParkingPosition[];
   gates: TransformedGate[];
+  ground: Partial<AirportGround>;
 }
 
 /**
@@ -48,190 +45,6 @@ export interface TransformedAirport {
  * they are not the same aircraft's worth of infrastructure.
  */
 const MAX_GATE_STAND_DISTANCE_METERS = 100;
-
-function toNumber(value: string | undefined): number | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  const parsed = parseFloat(value);
-
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function toInteger(value: string | undefined): number | undefined {
-  const parsed = toNumber(value);
-
-  return parsed === undefined ? undefined : Math.round(parsed);
-}
-
-function nodeLocation(element: OsmElement): Coordinates | undefined {
-  if (element.lat !== undefined && element.lon !== undefined) {
-    return { longitude: element.lon, latitude: element.lat };
-  }
-
-  return undefined;
-}
-
-function elementRing(element: OsmElement): Coordinates[] | undefined {
-  if (element.geometry && element.geometry.length > 0) {
-    return ringToCoordinates(element.geometry);
-  }
-
-  if (element.members) {
-    const segments = element.members
-      .filter((member) => (member.role === "outer" || member.role === "") && member.geometry)
-      .map((member) => ringToCoordinates(member.geometry ?? []));
-
-    if (segments.length > 0) {
-      return largestRing(assembleRings(segments));
-    }
-  }
-
-  return undefined;
-}
-
-function humanText(tags: OsmTags): string | undefined {
-  const text = (tags.description ?? tags.note ?? "").trim();
-
-  return text || undefined;
-}
-
-function isLatinToken(token: string): boolean {
-  const letters = token.match(/\p{L}/gu);
-
-  if (!letters) {
-    return /[0-9]/.test(token);
-  }
-
-  return letters.every((letter) => /\p{Script=Latin}/u.test(letter));
-}
-
-/**
- * OSM names are frequently bilingual — "Terminal 国际". The API stores one Latin
- * string, so keep the tokens a Latin-alphabet reader can use and drop the rest
- * rather than transliterating something nobody wrote.
- */
-function latinize(text: string): string {
-  return text
-    .split(/\s+/)
-    .filter((token) => token.length > 0 && isLatinToken(token))
-    .join(" ")
-    .trim();
-}
-
-function englishName(tags: OsmTags): string {
-  const candidates = [tags["name:en"], tags.int_name, tags.name];
-
-  for (const candidate of candidates) {
-    const cleaned = latinize((candidate ?? "").trim());
-
-    if (cleaned) {
-      return cleaned;
-    }
-  }
-
-  return "";
-}
-
-function mapSurface(surface: string | undefined): SurfaceType {
-  if (!surface) {
-    return "unknown";
-  }
-
-  const value = surface.toLowerCase();
-
-  if (["asphalt", "paved", "bitumen", "tartan"].includes(value)) {
-    return "asphalt";
-  }
-
-  if (["concrete", "concrete:plates", "paving_stones"].includes(value)) {
-    return "concrete";
-  }
-
-  if (value === "grass") {
-    return "grass";
-  }
-
-  if (["gravel", "fine_gravel", "unpaved", "compacted", "ground", "dirt", "earth", "sand"].includes(value)) {
-    return "gravel";
-  }
-
-  return "unknown";
-}
-
-function parseDesignator(part: string): { designator: string; heading: number } | undefined {
-  const match = part
-    .trim()
-    .toUpperCase()
-    .match(/^(\d{1,2})([LRC]?)$/);
-
-  if (!match) {
-    return undefined;
-  }
-
-  const number = parseInt(match[1], 10);
-
-  if (number < 1 || number > 36) {
-    return undefined;
-  }
-
-  return { designator: match[1].padStart(2, "0") + match[2], heading: number * 10 };
-}
-
-/**
- * One OSM way carries both ends of a runway (`ref=07C/25C`), while the API keeps
- * a record per landing direction — each with its own threshold and heading.
- */
-function buildRunways(element: OsmElement): AirportRunway[] {
-  const tags = element.tags ?? {};
-  const ring = elementRing(element);
-
-  if (!ring || ring.length < 2) {
-    return [];
-  }
-
-  const length = toInteger(tags.length);
-  const width = toInteger(tags.width);
-
-  if (length === undefined || width === undefined) {
-    return [];
-  }
-
-  const designators = (tags.ref ?? "")
-    .split("/")
-    .map((part) => parseDesignator(part))
-    .filter((value): value is { designator: string; heading: number } => value !== undefined);
-
-  if (designators.length === 0) {
-    return [];
-  }
-
-  const surfaceType = mapSurface(tags.surface);
-  const elevation = toInteger(tags.ele);
-
-  return designators.map(({ designator, heading }) => {
-    const threshold = thresholdEndpointFor(heading, ring);
-    const opposite = threshold === ring[0] ? ring[ring.length - 1] : ring[0];
-
-    const runway: AirportRunway = {
-      designator,
-      length,
-      width,
-      magneticHeading: heading,
-      trueHeading: Math.round(initialBearing(threshold, opposite)),
-      surfaceType,
-      lightingType: "unknown",
-      coordinates: threshold,
-    };
-
-    if (elevation !== undefined) {
-      runway.elevation = elevation;
-    }
-
-    return runway;
-  });
-}
 
 function buildTerminal(element: OsmElement): TransformedTerminal | undefined {
   const tags = element.tags ?? {};
@@ -269,30 +82,19 @@ function buildTerminal(element: OsmElement): TransformedTerminal | undefined {
   return { osmId: element.id, centroid, terminal };
 }
 
-function elementPoint(element: OsmElement): Coordinates | undefined {
-  const node = nodeLocation(element);
-
-  if (node) {
-    return node;
-  }
-
-  if (element.geometry && element.geometry.length > 0) {
-    const last = element.geometry[element.geometry.length - 1];
-
-    return { longitude: last.lon, latitude: last.lat };
-  }
-
-  return undefined;
+interface NamedPoint {
+  name: string;
+  coordinates: Coordinates;
 }
 
-function namedPoint(element: OsmElement): { name: string; coordinates: Coordinates } | undefined {
+function namedPoint(element: OsmElement): NamedPoint | undefined {
   const ref = (element.tags?.ref ?? element.tags?.name ?? "").trim();
 
   if (!ref) {
     return undefined;
   }
 
-  const coordinates = elementPoint(element);
+  const coordinates = nodeLocation(element) ?? elementRing(element)?.at(-1);
 
   if (!coordinates) {
     return undefined;
@@ -301,17 +103,11 @@ function namedPoint(element: OsmElement): { name: string; coordinates: Coordinat
   return { name: ref, coordinates };
 }
 
-function buildParkingPosition(element: OsmElement): TransformedParkingPosition | undefined {
-  const point = namedPoint(element);
-
-  if (!point) {
-    return undefined;
-  }
-
+function buildParkingPosition({ name, coordinates }: StandPosition): TransformedParkingPosition {
   // Neutral "not specified" baselines: the API requires these and OSM holds none
   // of them. They are placeholders to be reviewed, never asserted facts.
   return {
-    name: point.name,
+    name,
     bridge: "no",
     stairs: "no",
     deicing: "no",
@@ -323,7 +119,7 @@ function buildParkingPosition(element: OsmElement): TransformedParkingPosition |
     location: "remote",
     noiseSensitivity: "no",
     fuelingOptions: "none",
-    coordinates: point.coordinates,
+    coordinates,
   };
 }
 
@@ -354,19 +150,24 @@ function selectAerodrome(elements: OsmElement[]): OsmElement | undefined {
   return withRing ?? aerodromes[0];
 }
 
+/** Frankfurt writes its gate `B45` and the stand in front of it `B 45`. */
+function withoutSpaces(name: string): string {
+  return name.replace(/\s+/g, "");
+}
+
 /**
  * Links each gate to the stand it boards onto: the same-named stand when one is
  * close enough, otherwise the nearest. Several gates may share one stand, and a
  * linked stand stops being remote.
  */
 function linkGatesToStands(gates: TransformedGate[], positions: TransformedParkingPosition[]): void {
-  const byName = new Map(positions.map((position) => [position.name, position]));
+  const byName = new Map(positions.map((position) => [withoutSpaces(position.name), position]));
 
   const withinReach = (gate: TransformedGate, position: TransformedParkingPosition): boolean =>
     haversineMeters(gate.coordinates, position.coordinates) <= MAX_GATE_STAND_DISTANCE_METERS;
 
   for (const gate of gates) {
-    const sameName = byName.get(gate.name);
+    const sameName = byName.get(withoutSpaces(gate.name));
     const nearest = nearestByPoint(gate.coordinates, positions, (position) => position.coordinates);
 
     const target =
@@ -379,7 +180,11 @@ function linkGatesToStands(gates: TransformedGate[], positions: TransformedParki
   }
 }
 
-export function transformAirport(icaoCode: string, elements: OsmElement[]): TransformedAirport {
+export function transformAirport(
+  icaoCode: string,
+  elements: OsmElement[],
+  groundSections: GroundSection[] = [],
+): TransformedAirport {
   const result: TransformedAirport = {
     icaoCode: icaoCode.toUpperCase(),
     name: null,
@@ -387,6 +192,7 @@ export function transformAirport(icaoCode: string, elements: OsmElement[]): Tran
     terminals: [],
     parkingPositions: [],
     gates: [],
+    ground: {},
   };
 
   const aerodrome = selectAerodrome(elements);
@@ -404,33 +210,19 @@ export function transformAirport(icaoCode: string, elements: OsmElement[]): Tran
     }
   }
 
-  const runwaysByDesignator = new Map<string, AirportRunway>();
   const terminalsByShortName = new Map<string, TransformedTerminal>();
-  const parkingPositionsByName = new Map<string, TransformedParkingPosition>();
   const gatesByName = new Map<string, TransformedGate>();
 
   for (const element of elements) {
     const aeroway = element.tags?.aeroway;
 
-    if (aeroway === "runway") {
-      for (const runway of buildRunways(element)) {
-        if (!runwaysByDesignator.has(runway.designator)) {
-          runwaysByDesignator.set(runway.designator, runway);
-        }
-      }
-    } else if (aeroway === "terminal") {
+    if (aeroway === "terminal") {
       const terminal = buildTerminal(element);
 
       if (terminal) {
         const shortName = uniqueShortName(terminal.terminal.shortName, new Set(terminalsByShortName.keys()));
         terminal.terminal.shortName = shortName;
         terminalsByShortName.set(shortName, terminal);
-      }
-    } else if (aeroway === "parking_position") {
-      const position = buildParkingPosition(element);
-
-      if (position && !parkingPositionsByName.has(position.name)) {
-        parkingPositionsByName.set(position.name, position);
       }
     } else if (aeroway === "gate") {
       const gate = buildGate(element);
@@ -441,12 +233,14 @@ export function transformAirport(icaoCode: string, elements: OsmElement[]): Tran
     }
   }
 
-  result.runways = [...runwaysByDesignator.values()];
+  result.runways = buildRunways(elements);
   result.terminals = [...terminalsByShortName.values()];
-  result.parkingPositions = [...parkingPositionsByName.values()];
+  result.parkingPositions = locateStands(elements).map(buildParkingPosition);
   result.gates = [...gatesByName.values()];
 
   linkGatesToStands(result.gates, result.parkingPositions);
+
+  result.ground = buildGround(elements, result.shape, groundSections);
 
   return result;
 }

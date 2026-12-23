@@ -73,6 +73,8 @@ export function assembleAirportData(transformed: TransformedAirport): AirportDat
     gates,
   };
 
+  Object.assign(data, transformed.ground);
+
   if (transformed.location) {
     data.location = transformed.location;
   }

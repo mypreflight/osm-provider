@@ -1,8 +1,11 @@
 import { OverpassUnavailableError } from "./errors";
+import { groundQuery } from "./ground.query";
 import { describeError, Logger } from "./logger";
 import type { OsmElement, OverpassResponse } from "./osm.types";
+import type { GroundSection } from "./types";
 
-const AEROWAY_FEATURES = ["runway", "terminal", "parking_position", "gate"] as const;
+/** Taxiways are read on every pull, because they tell which end of a stand's line the aircraft stops at. */
+const AEROWAY_FEATURES = ["runway", "terminal", "parking_position", "gate", "taxiway"] as const;
 
 /** Radius for the fallback query, big enough to cover a major hub's apron. */
 const FALLBACK_RADIUS_METERS = 8000;
@@ -131,20 +134,44 @@ export class OverpassClient {
   /**
    * Every element Overpass holds for one ICAO code. An empty array means OSM
    * knows no aerodrome by that code — a caller concern, not a failure here.
+   * Ground sections cost a second query, sent only when some are asked for.
    */
-  async queryAerodrome(icaoCode: string): Promise<OsmElement[]> {
+  async queryAerodrome(icaoCode: string, groundSections: GroundSection[] = []): Promise<OsmElement[]> {
     const icao = icaoCode.toUpperCase();
     const deadline = Date.now() + DEADLINE_MS;
 
     const elements = await this.run(areaQuery(icao), deadline);
 
-    if (hasFeatures(elements) || elements.length === 0) {
+    if (elements.length === 0) {
       return elements;
+    }
+
+    if (hasFeatures(elements)) {
+      return this.withGround(elements, icao, groundSections, true, deadline);
     }
 
     this.logger.debug(`${icao} enclosed no aeroway features; retrying within ${FALLBACK_RADIUS_METERS}m of it.`);
 
-    return this.run(aroundQuery(icao), deadline);
+    return this.withGround(await this.run(aroundQuery(icao), deadline), icao, groundSections, false, deadline);
+  }
+
+  private async withGround(
+    elements: OsmElement[],
+    icao: string,
+    groundSections: GroundSection[],
+    hasBoundary: boolean,
+    deadline: number,
+  ): Promise<OsmElement[]> {
+    const query = groundQuery(icao, groundSections, hasBoundary);
+
+    if (query === undefined) {
+      return elements;
+    }
+
+    const known = new Set(elements.map(({ type, id }) => `${type}/${id}`));
+    const ground = await this.run(query, deadline);
+
+    return [...elements, ...ground.filter(({ type, id }) => !known.has(`${type}/${id}`))];
   }
 
   private async run(query: string, deadline: number): Promise<OsmElement[]> {

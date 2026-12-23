@@ -9,7 +9,14 @@ import {
 import { describeError, Logger, stackOf } from "./logger";
 import { assembleAirportData, isEmpty } from "./transform/airport.data";
 import { transformAirport } from "./transform/airport.transform";
-import { type AirportData, SECTIONS, type Section } from "./types";
+import {
+  type AirportData,
+  GROUND_SECTIONS,
+  type GroundSection,
+  INFRASTRUCTURE_SECTIONS,
+  SECTIONS,
+  type Section,
+} from "./types";
 
 export type HandlerRequest = {
   method: string;
@@ -51,7 +58,7 @@ function requireIcao(raw: string | undefined): string {
   return icao;
 }
 
-/** Absent means every section; the parameter only ever narrows the response. */
+/** Absent means the infrastructure sections alone: ground detail costs a second Overpass query, so it is asked for by name. */
 function parseSections(raw: string | undefined): Section[] | undefined {
   if (raw === undefined || raw === "") {
     return undefined;
@@ -94,6 +101,14 @@ export function project(data: AirportData, sections: Section[]): Partial<Airport
   return projected;
 }
 
+function countsOf(data: Partial<AirportData>): string {
+  return SECTIONS.flatMap((section) => {
+    const value = data[section];
+
+    return section !== "shape" && Array.isArray(value) ? [`${value.length} ${section}`] : [];
+  }).join(", ");
+}
+
 export function guardResultSize(body: unknown): void {
   const bytes = Buffer.byteLength(JSON.stringify(body) ?? "", "utf8");
 
@@ -117,19 +132,19 @@ export async function handleRequest(client: OverpassClient, request: HandlerRequ
     const sections = parseSections(request.query.include);
     described = describeRequest(icao, sections);
 
-    const data = assembleAirportData(transformAirport(icao, await client.queryAerodrome(icao)));
+    const ground = GROUND_SECTIONS.filter((section): section is GroundSection => sections?.includes(section) ?? false);
+    const elements = await client.queryAerodrome(icao, ground);
+    const data = assembleAirportData(transformAirport(icao, elements, ground));
 
     if (isEmpty(data)) {
       throw new AerodromeNotFoundError(icao);
     }
 
-    const body = { airport: sections ? project(data, sections) : data };
+    const airport = project(data, sections ?? [...INFRASTRUCTURE_SECTIONS]);
+    const body = { airport };
     guardResultSize(body);
 
-    logger.log(
-      `Served ${described} in ${Date.now() - startedAt}ms: ${data.runways.length} runways, ` +
-        `${data.terminals.length} terminals, ${data.parkingPositions.length} parking positions, ${data.gates.length} gates.`,
-    );
+    logger.log(`Served ${described} in ${Date.now() - startedAt}ms: ${countsOf(airport) || "identity only"}.`);
 
     return { statusCode: 200, body };
   } catch (error) {
