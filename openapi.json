@@ -28,7 +28,7 @@
     "/pull": {
       "get": {
         "summary": "Pull one airport's infrastructure from OpenStreetMap",
-        "description": "Queries Overpass for everything tagged `aeroway` inside the aerodrome whose `icao` tag matches, then transforms it into the common format: runways split per landing direction, stands and gates assigned to their nearest terminal, and each gate linked to the stand it boards onto.\n\nAn aerodrome mapped as a bare node encloses no area, so the client falls back to searching a 8 km radius around it. Nothing is cached \u2014 the backend holds the answer for its review flow, and a second cache here would only serve an operator stale data after they fixed something in OpenStreetMap.\n\n`POST` behaves identically, with the same query parameters.",
+        "description": "Queries Overpass for everything tagged `aeroway` inside the aerodrome whose `icao` tag matches, then transforms it into the common format: runways split per landing direction, stands and gates assigned to their nearest terminal, and each gate linked to the stand it boards onto.\n\n`include` also takes the ground sections a chart draws: `taxiways`, `holdingPoints`, `standLines`, `aprons`, `buildings`, `jetBridges`, `controlTowers`, `approachLights`, `papis`, `windsocks`, `stopways`, `navaids` and `construction`. They are left out unless named, because they cost a second Overpass query and make the answer several times larger. Asked for on its own, a section comes back empty when OpenStreetMap holds nothing for it.\n\nAn aerodrome mapped as a bare node encloses no area, so the client falls back to searching a 8 km radius around it, and answers `buildings` and `construction` empty, because that circle holds the whole town. Nothing is cached \u2014 the backend holds the answer for its review flow, and a second cache here would only serve an operator stale data after they fixed something in OpenStreetMap.\n\n`POST` behaves identically, with the same query parameters.",
         "operationId": "pullAirport",
         "parameters": [
           {
@@ -48,7 +48,7 @@
             "name": "include",
             "in": "query",
             "required": false,
-            "description": "Comma-separated sections to narrow the response to, for staying under the 5 MB result cap on a large hub. The identity fields (`icaoCode`, `name`, `source`) always travel.",
+            "description": "Comma-separated sections to answer with. Without it the answer holds the airport's infrastructure: `location`, `shape`, `runways`, `terminals`, `parkingPositions` and `gates`. The ground sections, `taxiways` and everything after it, are answered only when named here. The identity fields (`icaoCode`, `name`, `source`) always travel.",
             "schema": {
               "type": "array",
               "items": {
@@ -59,13 +59,31 @@
                   "runways",
                   "terminals",
                   "parkingPositions",
-                  "gates"
+                  "gates",
+                  "taxiways",
+                  "holdingPoints",
+                  "standLines",
+                  "aprons",
+                  "buildings",
+                  "jetBridges",
+                  "controlTowers",
+                  "approachLights",
+                  "papis",
+                  "windsocks",
+                  "stopways",
+                  "navaids",
+                  "construction"
                 ]
               },
               "examples": [
                 [
                   "runways",
                   "terminals"
+                ],
+                [
+                  "taxiways",
+                  "holdingPoints",
+                  "stopways"
                 ]
               ]
             }
@@ -404,7 +422,15 @@
                 "$ref": "#/components/schemas/Coordinates"
               }
             ],
-            "description": "The threshold for this direction."
+            "description": "The landing threshold for this direction. Where `displacedThreshold` is present, the pavement starts before it."
+          },
+          "displacedThreshold": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplacedThreshold"
+              }
+            ],
+            "description": "Absent when the threshold stands at the start of the pavement, or OpenStreetMap does not map the piece before it."
           }
         }
       },
@@ -593,7 +619,7 @@
                 "$ref": "#/components/schemas/Coordinates"
               }
             ],
-            "description": "The stand itself, on the apron."
+            "description": "Where the aircraft stops: the mapped stop point, else the end of the stand's line that joins neither a taxiway nor another line of the same stand. On a line taxied through, halfway along it."
           }
         }
       },
@@ -717,6 +743,97 @@
             "items": {
               "$ref": "#/components/schemas/Gate"
             }
+          },
+          "taxiways": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Taxiway"
+            },
+            "description": "Only when `include` names it."
+          },
+          "holdingPoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HoldingPoint"
+            },
+            "description": "Only when `include` names it."
+          },
+          "standLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StandLine"
+            },
+            "description": "Only when `include` names it."
+          },
+          "aprons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Apron"
+            },
+            "description": "Only when `include` names it."
+          },
+          "buildings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Building"
+            },
+            "description": "Only when `include` names it."
+          },
+          "jetBridges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JetBridge"
+            },
+            "description": "Only when `include` names it."
+          },
+          "controlTowers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ControlTower"
+            },
+            "description": "Only when `include` names it."
+          },
+          "approachLights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApproachLight"
+            },
+            "description": "Only when `include` names it."
+          },
+          "papis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Papi"
+            },
+            "description": "Only when `include` names it."
+          },
+          "windsocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Windsock"
+            },
+            "description": "Only when `include` names it."
+          },
+          "stopways": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Stopway"
+            },
+            "description": "Only when `include` names it."
+          },
+          "navaids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Navaid"
+            },
+            "description": "Only when `include` names it."
+          },
+          "construction": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Construction"
+            },
+            "description": "Only when `include` names it."
           }
         }
       },
@@ -732,7 +849,605 @@
                 "$ref": "#/components/schemas/AirportData"
               }
             ],
-            "description": "With `include`, only the identity fields and the sections asked for are present."
+            "description": "With `include`, only the identity fields and the sections asked for are present. Without it, every section but the ground ones."
+          }
+        }
+      },
+      "DisplacedThreshold": {
+        "type": "object",
+        "description": "Pavement before a landing threshold: used for the takeoff roll and for taxiing, not for landing.",
+        "required": [
+          "length",
+          "runwayStart"
+        ],
+        "properties": {
+          "length": {
+            "type": "integer",
+            "description": "Metres from the start of the runway's pavement to the landing threshold. The API keeps it as a runway's `displace`."
+          },
+          "runwayStart": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Coordinates"
+              }
+            ],
+            "description": "Where the runway's pavement starts. The API keeps this point as a runway's `coordinates`."
+          }
+        }
+      },
+      "Taxiway": {
+        "type": "object",
+        "description": "An OSM `aeroway=taxiway` or `disused:aeroway=taxiway` way. One drawn as a closed outline is left out.",
+        "required": [
+          "id",
+          "name",
+          "inUse",
+          "oneWay",
+          "maxWingspan",
+          "color",
+          "path"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The OSM `ref`. Null for a stretch OpenStreetMap leaves unnamed.",
+            "examples": [
+              "A8"
+            ]
+          },
+          "inUse": {
+            "type": "boolean",
+            "description": "False for a taxiway tagged `disused:aeroway`."
+          },
+          "oneWay": {
+            "type": "boolean",
+            "description": "True when tagged `oneway=yes`: taxied in the direction of `path`."
+          },
+          "maxWingspan": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Metres, from the OSM `maxspan` tag. Null when untagged, which is not evidence of no limit.",
+            "examples": [
+              36
+            ]
+          },
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "blue",
+              "orange",
+              "green",
+              null
+            ],
+            "description": "The painted centreline, where it is not the usual yellow."
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "description": "The centreline."
+          }
+        }
+      },
+      "HoldingPoint": {
+        "type": "object",
+        "description": "An OSM `aeroway=holding_position` on a taxiway in use.",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "taxiway",
+          "bearing",
+          "coordinates"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "runway",
+              "ils",
+              "intermediate"
+            ],
+            "description": "From `holding_position:type`. An untagged one is `intermediate`."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The OSM `ref`, as the mapper wrote it.",
+            "examples": [
+              "L21"
+            ]
+          },
+          "taxiway": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The taxiway it stands on, or the nearest named one within 30 m.",
+            "examples": [
+              "L21"
+            ]
+          },
+          "bearing": {
+            "type": "number",
+            "description": "The way a held aircraft faces, in degrees true: along the taxiway, toward the nearest runway. The stop bar lies across it. On a taxiway parallel to the runway it follows the mapper's `direction`, and without one either way may come back."
+          },
+          "coordinates": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Coordinates"
+              }
+            ],
+            "description": "Where it stands on the taxiway."
+          }
+        }
+      },
+      "StandLine": {
+        "type": "object",
+        "description": "An OSM `aeroway=parking_position` way: the painted line onto a stand. Several may share a name.",
+        "required": [
+          "id",
+          "name",
+          "path"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The OSM `ref`, or its `name`. References a `ParkingPosition.name`.",
+            "examples": [
+              "14L"
+            ]
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "description": "The line, in the direction OpenStreetMap draws it."
+          }
+        }
+      },
+      "Apron": {
+        "type": "object",
+        "description": "An OSM `aeroway=apron` or `aeroway=deicing_pad`.",
+        "required": [
+          "id",
+          "name",
+          "isDeicingPad",
+          "outlines"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The English name, else the OSM `ref`.",
+            "examples": [
+              "Apron 5B"
+            ]
+          },
+          "isDeicingPad": {
+            "type": "boolean",
+            "description": "True for `aeroway=deicing_pad`, or an apron whose name, ref or note speaks of de-icing."
+          },
+          "outlines": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Coordinates"
+              }
+            },
+            "description": "Outer rings, largest first."
+          }
+        }
+      },
+      "Building": {
+        "type": "object",
+        "description": "A building inside the boundary, at least 120 m\u00b2. One that mostly covers a terminal is left out, because `terminals` holds it.",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "outlines"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The English name, else the OSM `ref`."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "hangar",
+              "cargo",
+              "fire-station",
+              "other"
+            ],
+            "description": "`cargo` is an OSM warehouse."
+          },
+          "outlines": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Coordinates"
+              }
+            },
+            "description": "Outer rings, largest first."
+          }
+        }
+      },
+      "JetBridge": {
+        "type": "object",
+        "description": "An OSM `aeroway=jet_bridge` way.",
+        "required": [
+          "id",
+          "isMovable",
+          "path"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "isMovable": {
+            "type": "boolean",
+            "description": "True for the arm that swings to the aircraft (`bridge:movable=yes`), false for the fixed part."
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "description": "The centreline."
+          }
+        }
+      },
+      "ControlTower": {
+        "type": "object",
+        "description": "A tower controlling aircraft. An area control centre is left out.",
+        "required": [
+          "id",
+          "name",
+          "coordinates"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The English name, else the OSM `ref`."
+          },
+          "coordinates": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Coordinates"
+              }
+            ],
+            "description": "The tower, or the middle of its building."
+          }
+        }
+      },
+      "ApproachLight": {
+        "type": "object",
+        "description": "One light of an approach lighting system, within 1.5 km of a runway. Few airports have them mapped.",
+        "required": [
+          "id",
+          "color",
+          "coordinates"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "white",
+              "red"
+            ],
+            "description": "`white` unless tagged red."
+          },
+          "coordinates": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Coordinates"
+              }
+            ],
+            "description": "The light."
+          }
+        }
+      },
+      "Papi": {
+        "type": "object",
+        "description": "A PAPI beside a runway's touchdown zone.",
+        "required": [
+          "id",
+          "runway",
+          "coordinates"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "runway": {
+            "type": "string",
+            "description": "References a `Runway.designator`: the direction it serves.",
+            "examples": [
+              "33"
+            ]
+          },
+          "coordinates": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Coordinates"
+              }
+            ],
+            "description": "The lights."
+          }
+        }
+      },
+      "Windsock": {
+        "type": "object",
+        "description": "An OSM `aeroway=windsock`.",
+        "required": [
+          "id",
+          "coordinates"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "coordinates": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Coordinates"
+              }
+            ],
+            "description": "The windsock."
+          }
+        }
+      },
+      "Stopway": {
+        "type": "object",
+        "description": "An OSM `aeroway=stopway` joined to the end of a runway.",
+        "required": [
+          "id",
+          "runway",
+          "width",
+          "path"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "runway": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "References a `Runway.designator`: the direction that rolls onto it. Null behind the start of a runway used one way.",
+            "examples": [
+              "29"
+            ]
+          },
+          "width": {
+            "type": "integer",
+            "description": "Metres, from the OSM `width` tag and never wider than the runway. The runway's own width when untagged."
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Coordinates"
+            },
+            "description": "The centreline, away from the runway."
+          }
+        }
+      },
+      "Navaid": {
+        "type": "object",
+        "description": "An ILS antenna serving one of the runways, or a VOR within 5 km.",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "code",
+          "frequency",
+          "runway",
+          "coordinates"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "localizer",
+              "glideslope",
+              "vor",
+              "vor-dme",
+              "vortac"
+            ],
+            "description": "From `localizer`, `glideslope` and `beacon:type`."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The English name.",
+            "examples": [
+              "Frankfurt VORTAC FFM"
+            ]
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The OSM `beacon:code`.",
+            "examples": [
+              "FFM"
+            ]
+          },
+          "frequency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The OSM `beacon:frequency`, as the mapper wrote it: with or without a unit.",
+            "examples": [
+              "109.90"
+            ]
+          },
+          "runway": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "References a `Runway.designator`: the direction an ILS antenna serves. Null for a VOR.",
+            "examples": [
+              "11"
+            ]
+          },
+          "coordinates": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Coordinates"
+              }
+            ],
+            "description": "The antenna."
+          }
+        }
+      },
+      "Construction": {
+        "type": "object",
+        "description": "Something under construction inside the boundary.",
+        "required": [
+          "id",
+          "type",
+          "name",
+          "paths"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The OpenStreetMap element, type and number, stable between pulls.",
+            "examples": [
+              "way/4887042"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "area",
+              "building",
+              "taxiway"
+            ],
+            "description": "What is being built, where OpenStreetMap says."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The English name, else the OSM `ref`."
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Coordinates"
+              }
+            },
+            "description": "Outer rings for an area or a building, one centreline for a taxiway."
           }
         }
       }

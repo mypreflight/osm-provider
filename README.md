@@ -3,8 +3,8 @@
 [![osm-provider][banner]][homepage]
 
 The airport infrastructure function of the [**MyPreflight**][homepage] platform. Read one airport's
-boundary, runways, terminals, stands and gates from [OpenStreetMap][osm], on demand, as an AWS Lambda
-function.
+boundary, runways, terminals, stands, gates and the ground detail between them from [OpenStreetMap][osm], on demand,
+as an AWS Lambda function.
 
 </div>
 
@@ -20,6 +20,8 @@ the platform flies out of:
 - extracts the aerodrome boundary, runways, terminal footprints, parking positions and gates for one ICAO code,
 - splits each runway way into a record per landing direction, with its own threshold and true heading,
 - assigns every stand and gate to the terminal whose footprint it actually sits against,
+- reads the ground detail an airport chart draws, when it is asked for: taxiways, holding points, aprons, buildings,
+  jet bridges, approach lights, PAPIs, windsocks, stopways, ILS antennas and VORs,
 - links each gate to the stand it boards onto, so a boarding door and an apron position stay distinguishable,
 - answers in the platform's common airport format, ready for the backend to reconcile against what it already holds.
 
@@ -116,13 +118,21 @@ The function takes its arguments as query parameters. `POST` behaves identically
 
 | Arguments                             | Result                                                     |
 | ------------------------------------- | ---------------------------------------------------------- |
-| `icao=EDDF`                           | the whole airport                                          |
+| `icao=EDDF`                           | the airport's infrastructure, without ground detail        |
 | `icao=EDDF&include=runways,terminals` | only those sections, plus the airport's identity           |
+| `icao=EDDF&include=taxiways,aprons`   | ground detail, plus the airport's identity                 |
 
-`include` accepts any of `location`, `shape`, `runways`, `terminals`, `parkingPositions`, `gates`. It exists because the
-function refuses an answer over 5 MB — Lambda will not return a Function URL response over 6 MB, and the body travels
-inside it as an escaped JSON string. Frankfurt is around 175 kB and Venice around 45 kB, so there is plenty of headroom
-in practice, but the escape hatch is there for the airport that has not been surveyed yet.
+`include` accepts two kinds of section:
+
+- the infrastructure, answered in full when `include` is absent: `location`, `shape`, `runways`, `terminals`,
+  `parkingPositions`, `gates`,
+- ground detail, answered only when named: `taxiways`, `holdingPoints`, `standLines`, `aprons`, `buildings`,
+  `jetBridges`, `controlTowers`, `approachLights`, `papis`, `windsocks`, `stopways`, `navaids`, `construction`.
+
+Ground detail costs a second Overpass query and is several times larger than the rest. The function refuses an answer
+over 5 MB — Lambda will not return a Function URL response over 6 MB, and the body travels inside it as an escaped JSON
+string. Frankfurt is around 200 kB without ground detail and 1.3 MB with all of it, so there is headroom, and naming
+fewer sections is the way back under the cap.
 
 ```json
 {
@@ -156,7 +166,7 @@ OpenStreetMap cannot supply get neutral *"not specified"* baselines — `unknown
 `[]`, and `international` for a gate category. They are placeholders for the operator to review, never facts this
 service is claiming. `source` on every payload says where the rest came from.
 
-Three things worth knowing when reading a payload:
+Some things worth knowing when reading a payload:
 
 - **Names are shortened, never rewritten.** OpenStreetMap names things for a map, the platform shows them in a column
   a few characters wide, so a trailing *"Airport"* comes off the aerodrome name and *"International Airport"* becomes
@@ -164,6 +174,13 @@ Three things worth knowing when reading a payload:
   "Terminal A" gets the short name `T1` or `A`; anything more elaborate falls back to the OSM `ref`, then to the
   initials of the name. The rules only drop and abbreviate what OpenStreetMap already wrote, and a terminal's
   `fullName` keeps it whole.
+- **A stand is where the aircraft stops.** OpenStreetMap maps it as a point, or as the painted line leading there, often
+  in several joined pieces. The position is the point, else the end of the line that joins neither a taxiway nor another
+  piece of the same stand, else halfway along a line that is taxied through.
+- **A displaced threshold is reported beside the runway.** `coordinates` stays the landing threshold, and
+  `displacedThreshold` says how many metres of pavement come before it and where that pavement starts.
+- **Ground detail carries the OpenStreetMap id**, such as `way/4887042`, so the backend can match an element it already
+  holds instead of guessing by name or position. Most taxiway pieces have no name at all.
 - **Stands and gates are different objects.** An OSM `aeroway=parking_position` is the stand as ATC and crews use it,
   carrying the operational fields and its apron coordinates. An `aeroway=gate` is what passengers see, carrying a
   category and the coordinates of the boarding door on the terminal wall. A gate links to the same-named stand when

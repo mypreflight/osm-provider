@@ -24,7 +24,7 @@ function coordinatesEqual(a: Coordinates, b: Coordinates): boolean {
   );
 }
 
-function isClosed(ring: Coordinates[]): boolean {
+export function isClosed(ring: Coordinates[]): boolean {
   return ring.length >= 4 && coordinatesEqual(ring[0], ring[ring.length - 1]);
 }
 
@@ -63,7 +63,7 @@ export function assembleRings(segments: Coordinates[][]): Coordinates[][] {
   return rings;
 }
 
-function planarRingArea(ring: Coordinates[]): number {
+export function planarRingArea(ring: Coordinates[]): number {
   if (ring.length < 3) return 0;
   const scale = Math.cos(toRadians(ring[0].latitude));
   let area = 0;
@@ -146,7 +146,7 @@ export function nearestByPoint<T>(
   return best;
 }
 
-function pointInRing(point: Coordinates, ring: Coordinates[]): boolean {
+export function pointInRing(point: Coordinates, ring: Coordinates[]): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
     const a = ring[i];
@@ -211,4 +211,140 @@ export function thresholdEndpointFor(headingDegrees: number, ring: Coordinates[]
   const startToEnd = angularDistance(initialBearing(start, end), headingDegrees);
   const endToStart = angularDistance(initialBearing(end, start), headingDegrees);
   return startToEnd <= endToStart ? start : end;
+}
+
+/** A path with the box around it, so a lookup can skip whole paths without measuring them. */
+export interface BoxedPath {
+  path: Coordinates[];
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+}
+
+const METERS_PER_DEGREE = 111_195;
+
+export function boxedPath(path: Coordinates[]): BoxedPath {
+  const longitudes = path.map((point) => point.longitude);
+  const latitudes = path.map((point) => point.latitude);
+
+  return {
+    path,
+    west: Math.min(...longitudes),
+    south: Math.min(...latitudes),
+    east: Math.max(...longitudes),
+    north: Math.max(...latitudes),
+  };
+}
+
+function isNearBox(point: Coordinates, box: BoxedPath, meters: number): boolean {
+  const latitude = meters / METERS_PER_DEGREE;
+  const longitude = latitude / Math.cos(toRadians(point.latitude));
+
+  return (
+    point.longitude >= box.west - longitude &&
+    point.longitude <= box.east + longitude &&
+    point.latitude >= box.south - latitude &&
+    point.latitude <= box.north + latitude
+  );
+}
+
+export interface PathMatch {
+  index: number;
+  distance: number;
+  bearing: number;
+}
+
+/** The path that passes closest to a point, and which way it runs there. */
+export function nearestPath(point: Coordinates, paths: BoxedPath[], withinMeters: number): PathMatch | undefined {
+  let best: PathMatch | undefined;
+
+  for (const [index, box] of paths.entries()) {
+    if (!isNearBox(point, box, withinMeters)) continue;
+
+    for (let i = 1; i < box.path.length; i += 1) {
+      const [from, to] = [box.path[i - 1], box.path[i]];
+      const distance = segmentDistanceMeters(point, from, to);
+
+      if (distance <= withinMeters && distance < (best?.distance ?? Infinity)) {
+        best = { index, distance, bearing: initialBearing(from, to) };
+      }
+    }
+  }
+
+  return best;
+}
+
+export function pointHalfwayAlong(path: Coordinates[]): Coordinates {
+  const lengths = path.slice(1).map((point, index) => haversineMeters(path[index], point));
+  let remaining = lengths.reduce((sum, length) => sum + length, 0) / 2;
+
+  for (const [index, length] of lengths.entries()) {
+    if (length > 0 && length >= remaining) {
+      const share = remaining / length;
+      const [from, to] = [path[index], path[index + 1]];
+
+      return {
+        longitude: from.longitude + (to.longitude - from.longitude) * share,
+        latitude: from.latitude + (to.latitude - from.latitude) * share,
+      };
+    }
+
+    remaining -= length;
+  }
+
+  return path[path.length - 1];
+}
+
+export function ringAreaSquareMeters(ring: Coordinates[]): number {
+  return planarRingArea(ring) * METERS_PER_DEGREE ** 2;
+}
+
+const COVERAGE_GRID = 16;
+
+/** How much of a ring the others cover, from 0 to 1, sampled on a grid. */
+export function coveredShare(ring: Coordinates[], others: Coordinates[][]): number {
+  const { west, south, east, north } = boxedPath(ring);
+  let inside = 0;
+  let covered = 0;
+
+  for (let column = 0; column < COVERAGE_GRID; column += 1) {
+    for (let row = 0; row < COVERAGE_GRID; row += 1) {
+      const point: Coordinates = {
+        longitude: west + ((east - west) * (column + 0.5)) / COVERAGE_GRID,
+        latitude: south + ((north - south) * (row + 0.5)) / COVERAGE_GRID,
+      };
+
+      if (!pointInRing(point, ring)) continue;
+
+      inside += 1;
+
+      if (others.some((other) => pointInRing(point, other))) covered += 1;
+    }
+  }
+
+  return inside === 0 ? 0 : covered / inside;
+}
+
+/** Where a point lies seen from another along a bearing: metres ahead, and metres to the right. */
+export interface Offset {
+  ahead: number;
+  right: number;
+}
+
+export function offsetFrom(origin: Coordinates, bearing: number, point: Coordinates): Offset {
+  const distance = haversineMeters(origin, point);
+  const turn = toRadians(initialBearing(origin, point) - bearing);
+
+  return { ahead: distance * Math.cos(turn), right: distance * Math.sin(turn) };
+}
+
+export function pointAtDistance(from: Coordinates, bearing: number, meters: number): Coordinates {
+  const direction = toRadians(bearing);
+
+  return {
+    longitude:
+      from.longitude + (Math.sin(direction) * meters) / (METERS_PER_DEGREE * Math.cos(toRadians(from.latitude))),
+    latitude: from.latitude + (Math.cos(direction) * meters) / METERS_PER_DEGREE,
+  };
 }

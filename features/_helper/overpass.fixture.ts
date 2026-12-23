@@ -93,7 +93,23 @@ export function gates(refs: string[]): Element[] {
   return refs.map((ref, index) => node({ aeroway: "gate", ref }, ...GATE_POINTS[index]));
 }
 
-/** Everything the provider reports on, in the smallest airport that has all of it. */
+/** What a chart draws between the runway and the stands, as the second query finds it. */
+export function groundDetail(): Element[] {
+  return [
+    way({ aeroway: "taxiway", ref: "A", oneway: "yes", maxspan: "36" }, [
+      [12.3475, 45.503],
+      [12.3505, 45.503],
+    ]),
+    way({ "disused:aeroway": "taxiway", ref: "B" }, [
+      [12.351, 45.503],
+      [12.352, 45.503],
+    ]),
+    way({ aeroway: "apron", name: "Apron 1" }, TERMINAL_FOOTPRINT),
+    node({ aeroway: "windsock" }, 12.34, 45.4975),
+  ];
+}
+
+/** Everything the provider reports on by default, in the smallest airport that has all of it. */
 export function completeAirport(): Element[] {
   resetIds();
 

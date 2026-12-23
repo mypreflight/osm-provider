@@ -55,6 +55,12 @@ export interface Coordinates {
   latitude: number;
 }
 
+/** Pavement before a threshold: usable for the takeoff roll and for taxiing, not for landing. */
+export interface DisplacedThreshold {
+  length: number;
+  runwayStart: Coordinates;
+}
+
 export interface AirportRunway {
   designator: string;
   length: number;
@@ -65,6 +71,7 @@ export interface AirportRunway {
   surfaceType: SurfaceType;
   lightingType: LightingType;
   coordinates: Coordinates;
+  displacedThreshold?: DisplacedThreshold;
 }
 
 export interface AirportTerminal {
@@ -107,10 +114,157 @@ export interface AirportGate {
   coordinates: Coordinates;
 }
 
-export const SECTIONS = ["location", "shape", "runways", "terminals", "parkingPositions", "gates"] as const;
+/** What a pull answers when `include` is absent: the records the API keeps today. */
+export const INFRASTRUCTURE_SECTIONS = [
+  "location",
+  "shape",
+  "runways",
+  "terminals",
+  "parkingPositions",
+  "gates",
+] as const;
+export type InfrastructureSection = (typeof INFRASTRUCTURE_SECTIONS)[number];
+
+/** Everything else drawn on an airport chart. Answered only when `include` names it. */
+export const GROUND_SECTIONS = [
+  "taxiways",
+  "holdingPoints",
+  "standLines",
+  "aprons",
+  "buildings",
+  "jetBridges",
+  "controlTowers",
+  "approachLights",
+  "papis",
+  "windsocks",
+  "stopways",
+  "navaids",
+  "construction",
+] as const;
+export type GroundSection = (typeof GROUND_SECTIONS)[number];
+
+export const SECTIONS = [...INFRASTRUCTURE_SECTIONS, ...GROUND_SECTIONS] as const;
 export type Section = (typeof SECTIONS)[number];
 
-export interface AirportData {
+export const TAXIWAY_COLORS = ["blue", "orange", "green"] as const;
+export type TaxiwayColor = (typeof TAXIWAY_COLORS)[number];
+
+export const HOLDING_POINT_TYPES = ["runway", "ils", "intermediate"] as const;
+export type HoldingPointType = (typeof HOLDING_POINT_TYPES)[number];
+
+export const BUILDING_TYPES = ["hangar", "cargo", "fire-station", "other"] as const;
+export type BuildingType = (typeof BUILDING_TYPES)[number];
+
+export const APPROACH_LIGHT_COLORS = ["white", "red"] as const;
+export type ApproachLightColor = (typeof APPROACH_LIGHT_COLORS)[number];
+
+export const NAVAID_TYPES = ["localizer", "glideslope", "vor", "vor-dme", "vortac"] as const;
+export type NavaidType = (typeof NAVAID_TYPES)[number];
+
+export const CONSTRUCTION_TYPES = ["area", "building", "taxiway"] as const;
+export type ConstructionType = (typeof CONSTRUCTION_TYPES)[number];
+
+/** `id` is the OpenStreetMap element, `way/4887042`, so a later pull can recognise the same thing. */
+export interface MappedElement {
+  id: string;
+}
+
+export interface MappedPoint extends MappedElement {
+  coordinates: Coordinates;
+}
+
+export interface Taxiway extends MappedElement {
+  name: string | null;
+  inUse: boolean;
+  oneWay: boolean;
+  maxWingspan: number | null;
+  color: TaxiwayColor | null;
+  path: Coordinates[];
+}
+
+export interface HoldingPoint extends MappedPoint {
+  type: HoldingPointType;
+  name: string | null;
+  taxiway: string | null;
+  bearing: number;
+}
+
+export interface StandLine extends MappedElement {
+  name: string | null;
+  path: Coordinates[];
+}
+
+export interface Apron extends MappedElement {
+  name: string | null;
+  isDeicingPad: boolean;
+  outlines: Coordinates[][];
+}
+
+export interface Building extends MappedElement {
+  name: string | null;
+  type: BuildingType;
+  outlines: Coordinates[][];
+}
+
+export interface JetBridge extends MappedElement {
+  isMovable: boolean;
+  path: Coordinates[];
+}
+
+export interface ControlTower extends MappedPoint {
+  name: string | null;
+}
+
+export interface ApproachLight extends MappedPoint {
+  color: ApproachLightColor;
+}
+
+/** `runway` references {@link AirportRunway.designator}. */
+export interface Papi extends MappedPoint {
+  runway: string;
+}
+
+export type Windsock = MappedPoint;
+
+/** `path` runs away from the runway. `runway` is the direction that rolls onto it, null when that direction isn't in use. */
+export interface Stopway extends MappedElement {
+  runway: string | null;
+  width: number;
+  path: Coordinates[];
+}
+
+/** `runway` is the direction an ILS antenna serves, and null for a VOR. */
+export interface Navaid extends MappedPoint {
+  type: NavaidType;
+  name: string | null;
+  code: string | null;
+  frequency: string | null;
+  runway: string | null;
+}
+
+export interface Construction extends MappedElement {
+  type: ConstructionType;
+  name: string | null;
+  paths: Coordinates[][];
+}
+
+export interface AirportGround {
+  taxiways: Taxiway[];
+  holdingPoints: HoldingPoint[];
+  standLines: StandLine[];
+  aprons: Apron[];
+  buildings: Building[];
+  jetBridges: JetBridge[];
+  controlTowers: ControlTower[];
+  approachLights: ApproachLight[];
+  papis: Papi[];
+  windsocks: Windsock[];
+  stopways: Stopway[];
+  navaids: Navaid[];
+  construction: Construction[];
+}
+
+export interface AirportData extends Partial<AirportGround> {
   icaoCode: string;
   name: string | null;
   source: string;

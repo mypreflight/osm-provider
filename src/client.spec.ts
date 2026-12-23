@@ -17,7 +17,7 @@ describe("areaQuery", () => {
     expect(query).toContain("(.a; .feat;);");
   });
 
-  it.each(["runway", "terminal", "parking_position", "gate"])("collects aeroway=%s", (feature) => {
+  it.each(["runway", "terminal", "parking_position", "gate", "taxiway"])("collects aeroway=%s", (feature) => {
     expect(query).toContain(`nwr(area.f)["aeroway"="${feature}"];`);
   });
 
@@ -103,6 +103,50 @@ describe("moving between mirrors", () => {
     await expect(client.queryAerodrome("EFHK")).resolves.toEqual([RUNWAY]);
     expect(callsTo(FIRST)).toBe(2);
     expect(callsTo(SECOND)).toBe(0);
+  });
+});
+
+describe("ground detail", () => {
+  const BOUNDARY: OsmElement = { type: "way", id: 1, tags: { aeroway: "aerodrome" } };
+  const RUNWAY: OsmElement = { type: "way", id: 2, tags: { aeroway: "runway" } };
+  const WINDSOCK: OsmElement = { type: "node", id: 2, tags: { aeroway: "windsock" } };
+  const client = new OverpassClient({ urls: ["https://only.example/api/interpreter"], userAgent: "osm-provider-spec" });
+
+  let fetchSpy: jest.SpiedFunction<typeof fetch>;
+
+  afterEach(() => fetchSpy.mockRestore());
+
+  function answering(...answers: OsmElement[][]): void {
+    fetchSpy = jest.spyOn(globalThis, "fetch");
+
+    for (const elements of answers) {
+      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ elements }), { status: 200 }));
+    }
+  }
+
+  function sent(call: number): string {
+    return new URLSearchParams(String(fetchSpy.mock.calls[call][1]?.body)).get("data") ?? "";
+  }
+
+  it("costs no second query while no ground section is asked for", async () => {
+    answering([BOUNDARY, RUNWAY]);
+
+    await client.queryAerodrome("EDDF");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds what the second query finds, once each, and keeps a node and a way with the same number apart", async () => {
+    answering([BOUNDARY, RUNWAY], [RUNWAY, WINDSOCK]);
+
+    await expect(client.queryAerodrome("EDDF", ["windsocks"])).resolves.toEqual([BOUNDARY, RUNWAY, WINDSOCK]);
+    expect(sent(1)).toContain('node(area.f)["aeroway"="windsock"];');
+  });
+
+  it("searches around an aerodrome mapped as a node, which encloses nothing", async () => {
+    answering([BOUNDARY], [BOUNDARY, RUNWAY], [WINDSOCK]);
+
+    await client.queryAerodrome("EDDF", ["windsocks"]);
+    expect(sent(2)).toContain('node(around.a:8000)["aeroway"="windsock"];');
   });
 });
 

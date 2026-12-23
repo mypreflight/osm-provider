@@ -53,6 +53,7 @@ function transformed(overrides: Partial<TransformedAirport> = {}): TransformedAi
     terminals: [],
     parkingPositions: [],
     gates: [],
+    ground: {},
     ...overrides,
   };
 }
