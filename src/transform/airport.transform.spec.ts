@@ -301,6 +301,16 @@ describe("parking positions", () => {
 });
 
 describe("gate to parking position linking", () => {
+  it("links a gate to its own stand when one of them is written with a space", () => {
+    const result = transformAirport("EDDF", [
+      node({ aeroway: "parking_position", ref: "B 45" }, 0.0004, 0),
+      node({ aeroway: "parking_position", ref: "B 46" }, 0.0001, 0),
+      node({ aeroway: "gate", ref: "B45" }, 0, 0),
+    ]);
+
+    expect(result.gates[0].parkingPosition).toBe("B 45");
+  });
+
   it("links a gate to the stand of the same name", () => {
     const result = transformAirport("EDDF", [
       node({ aeroway: "parking_position", ref: "A12" }, 0, 0),

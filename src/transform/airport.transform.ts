@@ -150,19 +150,24 @@ function selectAerodrome(elements: OsmElement[]): OsmElement | undefined {
   return withRing ?? aerodromes[0];
 }
 
+/** Frankfurt writes its gate `B45` and the stand in front of it `B 45`. */
+function withoutSpaces(name: string): string {
+  return name.replace(/\s+/g, "");
+}
+
 /**
  * Links each gate to the stand it boards onto: the same-named stand when one is
  * close enough, otherwise the nearest. Several gates may share one stand, and a
  * linked stand stops being remote.
  */
 function linkGatesToStands(gates: TransformedGate[], positions: TransformedParkingPosition[]): void {
-  const byName = new Map(positions.map((position) => [position.name, position]));
+  const byName = new Map(positions.map((position) => [withoutSpaces(position.name), position]));
 
   const withinReach = (gate: TransformedGate, position: TransformedParkingPosition): boolean =>
     haversineMeters(gate.coordinates, position.coordinates) <= MAX_GATE_STAND_DISTANCE_METERS;
 
   for (const gate of gates) {
-    const sameName = byName.get(gate.name);
+    const sameName = byName.get(withoutSpaces(gate.name));
     const nearest = nearestByPoint(gate.coordinates, positions, (position) => position.coordinates);
 
     const target =
