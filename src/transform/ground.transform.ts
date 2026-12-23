@@ -51,7 +51,7 @@ const HOLDING_POINT_LOOK_METERS = 15;
 const HOLDING_POINT_CLOSER_METERS = 5;
 
 const SMALLEST_BUILDING_SQUARE_METERS = 120;
-const LARGEST_TERMINAL_SHARE = 0.5;
+export const LARGEST_TERMINAL_SHARE = 0.5;
 
 /** A PAPI stands beside the touchdown zone, abeam the aiming point. */
 const PAPI_AHEAD_METERS = [100, 800] as const;
@@ -74,7 +74,7 @@ interface GroundContext {
   runwayEnds: RunwayEnd[];
 }
 
-function osmId(element: OsmElement): string {
+export function osmId(element: OsmElement): string {
   return `${element.type}/${element.id}`;
 }
 
@@ -253,6 +253,7 @@ function buildAprons({ elements }: GroundContext): Apron[] {
 }
 
 function buildingType(tags: OsmTags): BuildingType {
+  if (tags.aeroway === "terminal") return "terminal";
   if (tags.amenity === "fire_station" || tags.building === "fire_station") return "fire-station";
   if (tags.aeroway === "hangar" || tags.building === "hangar") return "hangar";
   if (tags.building === "warehouse") return "cargo";
@@ -260,15 +261,20 @@ function buildingType(tags: OsmTags): BuildingType {
   return "other";
 }
 
-function isBuilding(tags: OsmTags): boolean {
-  if (tags.aeroway === "terminal") return false;
-
-  return tags.aeroway === "hangar" || (tags.building ?? "no") !== "no";
+function isTerminal(element: OsmElement): boolean {
+  return tagsOf(element).aeroway === "terminal";
 }
 
-/** Terminals are records of their own, so a building that mostly stands on one is a part of it. */
+function isBuilding(tags: OsmTags): boolean {
+  return ["hangar", "terminal"].includes(tags.aeroway) || (tags.building ?? "no") !== "no";
+}
+
+/**
+ * A building that mostly stands on a terminal is a part of it. Every mapped terminal is reported here as well;
+ * `assembleAirportData` leaves only those that did not become a record.
+ */
 function buildBuildings({ elements, shape }: GroundContext): Building[] {
-  const terminals = elements.filter((element) => tagsOf(element).aeroway === "terminal").flatMap(areaRings);
+  const terminals = elements.filter(isTerminal).flatMap(areaRings);
 
   return elements.flatMap((element) => {
     const tags = tagsOf(element);
@@ -280,7 +286,7 @@ function buildBuildings({ elements, shape }: GroundContext): Building[] {
 
     if (!largest || ringAreaSquareMeters(largest) < SMALLEST_BUILDING_SQUARE_METERS) return [];
     if (shape && !pointInRing(polygonCentroid(largest), shape)) return [];
-    if (coveredShare(largest, terminals) > LARGEST_TERMINAL_SHARE) return [];
+    if (!isTerminal(element) && coveredShare(largest, terminals) > LARGEST_TERMINAL_SHARE) return [];
 
     return [{ id: osmId(element), name: nameOf(element), type: buildingType(tags), outlines }];
   });
