@@ -160,8 +160,8 @@ else.
 The airport itself is never created from this data, only enriched — OpenStreetMap has no city, country, timezone or
 continent, so an airport has to exist in the platform before it can be upgraded.
 
-A record is reported when OpenStreetMap holds both its identity and its geometry: a runway needs `length` and `width`,
-a stand or gate needs a `ref` and a position, a terminal needs a `name` or a `ref`. Fields the API requires and
+A record is reported when OpenStreetMap holds both its identity and its geometry: a runway needs a `ref` and a
+line, a stand or gate needs a `ref` and a position, a terminal needs a `name` or a `ref`. Fields the API requires and
 OpenStreetMap cannot supply get neutral *"not specified"* baselines — `unknown`, `no`, `none`, `remote`, `other`, `0`,
 `[]`, and `international` for a gate category. They are placeholders for the operator to review, never facts this
 service is claiming. `source` on every payload says where the rest came from.

@@ -361,7 +361,6 @@
         "required": [
           "designator",
           "length",
-          "width",
           "magneticHeading",
           "trueHeading",
           "surfaceType",
@@ -377,11 +376,15 @@
           },
           "length": {
             "type": "integer",
-            "description": "Metres, from the OSM `length` tag."
+            "description": "Metres, from the OSM `length` tag, or measured from one end of the pavement to the other when untagged."
+          },
+          "isLengthMeasured": {
+            "type": "boolean",
+            "description": "True when nobody tagged the length and it was measured. Absent otherwise."
           },
           "width": {
             "type": "integer",
-            "description": "Metres, from the OSM `width` tag."
+            "description": "Metres, from the OSM `width` tag. Absent when untagged."
           },
           "magneticHeading": {
             "type": "integer",
@@ -1313,8 +1316,11 @@
             ]
           },
           "width": {
-            "type": "integer",
-            "description": "Metres, from the OSM `width` tag and never wider than the runway. The runway's own width when untagged."
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Metres, from the OSM `width` tag and never wider than the runway. The runway's own width when untagged, and null when neither has one."
           },
           "path": {
             "type": "array",

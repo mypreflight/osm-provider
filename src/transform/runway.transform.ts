@@ -6,6 +6,9 @@ import { elementRing, toInteger } from "./element";
 /** Two pieces of one runway share a node, so anything further apart is another piece of pavement. */
 const JOINED_WITHIN_METERS = 5;
 
+/** Two pieces run on in one line when the ends are nearly as far apart as the pieces are long together. */
+const STRAIGHT_SHARE = 0.99;
+
 interface RunwayPiece {
   element: OsmElement;
   directions: RunwayDirection[];
@@ -90,6 +93,48 @@ function pieceLength({ path }: RunwayPiece): number {
   return haversineMeters(path[0], path[path.length - 1]);
 }
 
+/** The two paths as one when the second carries straight on from an end of the first, whichever way either is drawn. */
+function joinedPath(path: Coordinates[], next: Coordinates[]): Coordinates[] | undefined {
+  const joined = [
+    [path, next],
+    [path, [...next].reverse()],
+    [next, path],
+    [[...next].reverse(), path],
+  ].find(([before, after]) => haversineMeters(before[before.length - 1], after[0]) <= JOINED_WITHIN_METERS);
+
+  if (!joined) return undefined;
+
+  const [before, after] = joined;
+  const whole = haversineMeters(before[0], after[after.length - 1]);
+  const parts =
+    haversineMeters(before[0], before[before.length - 1]) + haversineMeters(after[0], after[after.length - 1]);
+
+  return whole >= parts * STRAIGHT_SHARE ? [...before, ...after.slice(1)] : undefined;
+}
+
+/** Mappers split a runway where something about it changes, a surface or a bridge, so its line is every such piece. */
+function wholePath(main: RunwayPiece, pieces: RunwayPiece[]): Coordinates[] {
+  let path = main.path;
+  let left = main.isDisplaced ? [] : pieces.filter((piece) => piece !== main && !piece.isDisplaced);
+
+  for (let found = true; found; ) {
+    found = false;
+
+    for (const piece of left) {
+      const joined = joinedPath(path, piece.path);
+
+      if (joined) {
+        path = joined;
+        left = left.filter((other) => other !== piece);
+        found = true;
+        break;
+      }
+    }
+  }
+
+  return path;
+}
+
 /**
  * The pavement before a displaced threshold is a runway way of its own, joined to
  * the main one at the threshold. Mappers tag the main way `displaced_threshold`
@@ -123,28 +168,28 @@ function displacedThreshold(
 /**
  * One OSM way carries both ends of a runway (`ref=07C/25C`), while the API keeps
  * a record per landing direction — each with its own threshold and heading.
+ * Many runways carry no `length` or `width`: the length is then measured along
+ * the pavement and says so, and the width, which a line can't tell, is left out.
  */
 function buildDirections(main: RunwayPiece, pieces: RunwayPiece[]): RunwayEnd[] {
   const tags = main.element.tags ?? {};
-  const length = toInteger(tags.length);
-  const width = toInteger(tags.width);
-
-  if (length === undefined || width === undefined) {
-    return [];
-  }
-
+  const taggedLength = toInteger(tags.length);
+  const width = [main, ...pieces].map(({ element }) => toInteger(element.tags?.width)).find((value) => value);
+  const path = wholePath(main, pieces);
   const surfaceType = mapSurface(tags.surface);
   const elevation = toInteger(tags.ele);
 
   return main.directions.map(({ designator, heading }) => {
-    const threshold = thresholdEndpointFor(heading, main.path);
-    const oppositeThreshold = threshold === main.path[0] ? main.path[main.path.length - 1] : main.path[0];
+    const threshold = thresholdEndpointFor(heading, path);
+    const oppositeThreshold = threshold === path[0] ? path[path.length - 1] : path[0];
     const bearing = initialBearing(threshold, oppositeThreshold);
+    const displaced = displacedThreshold(threshold, main, pieces);
+    const start = displaced?.runwayStart ?? threshold;
+    const stop = displacedThreshold(oppositeThreshold, main, pieces)?.runwayStart ?? oppositeThreshold;
 
     const runway: AirportRunway = {
       designator,
-      length,
-      width,
+      length: taggedLength || Math.round(haversineMeters(start, stop)),
       magneticHeading: heading,
       trueHeading: Math.round(bearing),
       surfaceType,
@@ -152,28 +197,29 @@ function buildDirections(main: RunwayPiece, pieces: RunwayPiece[]): RunwayEnd[] 
       coordinates: threshold,
     };
 
+    if (!taggedLength) {
+      runway.isLengthMeasured = true;
+    }
+
+    if (width !== undefined) {
+      runway.width = width;
+    }
+
     if (elevation !== undefined) {
       runway.elevation = elevation;
     }
-
-    const displaced = displacedThreshold(threshold, main, pieces);
 
     if (displaced) {
       runway.displacedThreshold = displaced;
     }
 
-    return {
-      runway,
-      bearing,
-      start: displaced?.runwayStart ?? threshold,
-      stop: displacedThreshold(oppositeThreshold, main, pieces)?.runwayStart ?? oppositeThreshold,
-    };
+    return { runway, bearing, start, stop };
   });
 }
 
-/** The way landings are measured on: the first proper one, or the longest when every piece claims to be displaced. */
+/** The way landings are measured on: the longest proper one, or the longest when every piece claims to be displaced. */
 function mainFirst(a: RunwayPiece, b: RunwayPiece): number {
-  return Number(a.isDisplaced) - Number(b.isDisplaced) || (a.isDisplaced ? pieceLength(b) - pieceLength(a) : 0);
+  return Number(a.isDisplaced) - Number(b.isDisplaced) || pieceLength(b) - pieceLength(a);
 }
 
 export function buildRunwayEnds(elements: OsmElement[]): RunwayEnd[] {

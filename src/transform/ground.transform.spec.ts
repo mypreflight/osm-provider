@@ -285,6 +285,21 @@ describe("stopways", () => {
     expect(buildGround([oneWay, stopway], undefined, ["stopways"]).stopways).toMatchObject([{ runway: null }]);
   });
 
+  it("says nothing about the width when neither it nor the runway has one", () => {
+    const runway = way({ aeroway: "runway", ref: "09/27" }, [
+      [0, 0],
+      [0.03, 0],
+    ]);
+    const stopway = way({ aeroway: "stopway" }, [
+      [0.03, 0],
+      [0.031, 0],
+    ]);
+
+    expect(buildGround([runway, stopway], undefined, ["stopways"]).stopways).toMatchObject([
+      { runway: "09", width: null },
+    ]);
+  });
+
   it("leaves out one that continues no runway here", () => {
     expect(
       build(
