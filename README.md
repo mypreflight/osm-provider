@@ -140,6 +140,7 @@ fewer sections is the way back under the cap.
     "icaoCode": "LIPZ",
     "name": "Venice Marco Polo",
     "source": "OpenStreetMap via Overpass",
+    "readerVersion": "2.2.0",
     "location": { "longitude": 12.343, "latitude": 45.505 },
     "shape": [{ "longitude": 12.33, "latitude": 45.498 }],
     "runways": [{ "designator": "04R", "magneticHeading": 40, "trueHeading": 38, "length": 3300, "width": 45 }],

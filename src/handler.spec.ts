@@ -142,7 +142,14 @@ describe("include", () => {
     const response = await handleRequest(clientReturning(AIRPORT), get({ icao: "EDDF", include: "runways,terminals" }));
     const { airport } = response.body as { airport: Partial<AirportData> };
 
-    expect(Object.keys(airport).sort()).toEqual(["icaoCode", "name", "runways", "source", "terminals"]);
+    expect(Object.keys(airport).sort()).toEqual([
+      "icaoCode",
+      "name",
+      "readerVersion",
+      "runways",
+      "source",
+      "terminals",
+    ]);
   });
 
   it("trims and drops empty entries", async () => {
@@ -189,9 +196,15 @@ describe("include", () => {
   });
 
   it("keeps the identity fields whatever is selected", () => {
-    const data = { icaoCode: "EDDF", name: "Frankfurt", source: "src", gates: [] } as unknown as AirportData;
+    const data = {
+      icaoCode: "EDDF",
+      name: "Frankfurt",
+      source: "src",
+      readerVersion: "1.0.0",
+      gates: [],
+    } as unknown as AirportData;
 
-    expect(project(data, [])).toEqual({ icaoCode: "EDDF", name: "Frankfurt", source: "src" });
+    expect(project(data, [])).toEqual({ icaoCode: "EDDF", name: "Frankfurt", source: "src", readerVersion: "1.0.0" });
   });
 });
 

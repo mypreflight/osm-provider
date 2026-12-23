@@ -16,6 +16,7 @@ Feature: Pulling the ground detail of an airport chart
           "icaoCode": "LIPZ",
           "name": "Venice Marco Polo",
           "source": "OpenStreetMap via Overpass",
+          "readerVersion": "@any",
           "taxiways": [
             {
               "id": "way/9",

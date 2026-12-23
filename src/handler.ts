@@ -90,6 +90,7 @@ export function project(data: AirportData, sections: Section[]): Partial<Airport
     icaoCode: data.icaoCode,
     name: data.name,
     source: data.source,
+    readerVersion: data.readerVersion,
   };
 
   for (const section of sections) {
