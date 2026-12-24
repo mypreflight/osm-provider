@@ -29,7 +29,7 @@ describe("groundQuery", () => {
   it("asks for a selector two sections share once", () => {
     const query = groundQuery("EDDF", ["taxiways", "holdingPoints"], true) ?? "";
 
-    expect(query.split('["disused:aeroway"="taxiway"]')).toHaveLength(2);
+    expect(query.split('["disused:aeroway"~"^(taxiway|taxilane)$"]')).toHaveLength(2);
   });
 
   it("never asks for every light and sign, which are ten thousand nodes in Frankfurt", () => {

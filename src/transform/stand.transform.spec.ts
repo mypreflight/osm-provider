@@ -34,6 +34,34 @@ describe("locateStands", () => {
     expect(positionOf("14", [stand("14", [STOP, [0.0033, 0.00005]]), TAXIWAY])).toEqual(at(STOP));
   });
 
+  it("stops at the terminal, not on the taxilane, whichever way the line is drawn", () => {
+    const taxilane = way({ aeroway: "taxilane", ref: "AA" }, [
+      [0, 0],
+      [0.01, 0],
+    ]);
+
+    expect(positionOf("A11", [taxilane, stand("A11", [STOP, ON_TAXIWAY])])).toEqual(at(STOP));
+  });
+
+  it("takes a line two stands share for where they join, not for a stand", () => {
+    const joint: Point = [0.005, 0.0004];
+    const other: Point = [0.005, -0.001];
+    const elements = [
+      stand("F04;H41", [[0.005, -0.0004], joint]),
+      stand("F04", [STOP, joint]),
+      stand("H41", [other, [0.005, -0.0004]]),
+    ];
+
+    expect(locateStands(elements)).toEqual([
+      { name: "F04", coordinates: at(STOP) },
+      { name: "H41", coordinates: at(other) },
+    ]);
+  });
+
+  it("keeps a stand with two names when neither is mapped on its own", () => {
+    expect(positionOf("Y01;Y02", [TAXIWAY, stand("Y01;Y02", [ON_TAXIWAY, STOP])])).toEqual(at(STOP));
+  });
+
   it("passes over the joint of two lines of one stand", () => {
     const joint: Point = [0.005, 0.0005];
     const lines = [stand("14", [ON_TAXIWAY, joint]), stand("14", [[0.004, 0], joint, STOP])];

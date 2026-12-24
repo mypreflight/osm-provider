@@ -20,8 +20,11 @@ const INSIDE = "INSIDE";
  * stand outside the boundary.
  */
 const SELECTORS: Record<GroundSection, string[]> = {
-  taxiways: [`way(${INSIDE})["disused:aeroway"="taxiway"];`],
-  holdingPoints: [`node(${INSIDE})["aeroway"="holding_position"];`, `way(${INSIDE})["disused:aeroway"="taxiway"];`],
+  taxiways: [`way(${INSIDE})["disused:aeroway"~"^(taxiway|taxilane)$"];`],
+  holdingPoints: [
+    `node(${INSIDE})["aeroway"="holding_position"];`,
+    `way(${INSIDE})["disused:aeroway"~"^(taxiway|taxilane)$"];`,
+  ],
   standLines: [],
   aprons: [`wr(${INSIDE})["aeroway"~"^(apron|deicing_pad)$"];`],
   buildings: [`wr(${INSIDE})["building"]["building"!~"^(no|construction)$"];`, `wr(${INSIDE})["aeroway"="hangar"];`],

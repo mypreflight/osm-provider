@@ -177,7 +177,10 @@ Some things worth knowing when reading a payload:
   `fullName` keeps it whole.
 - **A stand is where the aircraft stops.** OpenStreetMap maps it as a point, or as the painted line leading there, often
   in several joined pieces. The position is the point, else the end of the line that joins neither a taxiway nor another
-  piece of the same stand, else halfway along a line that is taxied through.
+  piece of the same stand, else halfway along a line that is taxied through. A line two stands share, such as Vienna's
+  `F04;H41`, is not reported as a stand when both of them are mapped.
+- **A taxilane is a taxiway.** OpenStreetMap tags the routes between the stands `aeroway=taxilane` or
+  `aeroway=taxiway`, depending on the mapper, so both are answered in `taxiways`.
 - **A displaced threshold is reported beside the runway.** `coordinates` stays the landing threshold, and
   `displacedThreshold` says how many metres of pavement come before it and where that pavement starts.
 - **Ground detail carries the OpenStreetMap id**, such as `way/4887042`, so the backend can match an element it already

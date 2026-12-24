@@ -37,7 +37,7 @@ import {
   type Taxiway,
   type Windsock,
 } from "../types";
-import { elementRing, elementRings, englishName, nodeLocation, toInteger, toNumber } from "./element";
+import { elementRing, elementRings, englishName, isTaxiway, nodeLocation, toInteger, toNumber } from "./element";
 import { buildRunwayEnds, type RunwayEnd } from "./runway.transform";
 import { standName } from "./stand.transform";
 
@@ -121,11 +121,11 @@ function maxWingspanOf(tags: OsmTags): number | null {
 
 function buildTaxiway(element: OsmElement): Taxiway | undefined {
   const tags = tagsOf(element);
-  const isDisused = tags["disused:aeroway"] === "taxiway";
+  const isDisused = isTaxiway(tags["disused:aeroway"]);
   const path = pathOf(element);
 
   // A closed loop is the outline of the pavement, and a highway is a road over a closed taxiway.
-  if ((tags.aeroway !== "taxiway" && !isDisused) || tags.highway || path.length < 2 || isClosed(path)) {
+  if ((!isTaxiway(tags.aeroway) && !isDisused) || tags.highway || path.length < 2 || isClosed(path)) {
     return undefined;
   }
 
@@ -450,7 +450,7 @@ function buildNavaids({ elements, runwayEnds }: GroundContext): Navaid[] {
 
 function constructionType(tags: OsmTags): ConstructionType | undefined {
   if (tags.building === "construction") return "building";
-  if ((tags["construction:aeroway"] ?? tags.construction) === "taxiway") return "taxiway";
+  if (isTaxiway(tags["construction:aeroway"] ?? tags.construction)) return "taxiway";
   if (tags.aeroway === "construction" || tags["construction:aeroway"] || tags.landuse === "construction") return "area";
 
   return undefined;

@@ -5,7 +5,7 @@ import type { OsmElement, OverpassResponse } from "./osm.types";
 import type { GroundSection } from "./types";
 
 /** Taxiways are read on every pull, because they tell which end of a stand's line the aircraft stops at. */
-const AEROWAY_FEATURES = ["runway", "terminal", "parking_position", "gate", "taxiway"] as const;
+const AEROWAY_FEATURES = ["runway", "terminal", "parking_position", "gate", "taxiway", "taxilane"] as const;
 
 /** Radius for the fallback query, big enough to cover a major hub's apron. */
 const FALLBACK_RADIUS_METERS = 8000;

@@ -83,6 +83,13 @@ one should mean knowing the others.
 - **Taxiways are read on every pull, though they are answered only on request.** `locateStands` needs them to tell which
   end of a stand's line the aircraft stops at. Without them, more than half of Hong Kong's stands land on the taxiway,
   over 100 m from the aircraft, and their gates link to nothing.
+- **A taxilane is read as a taxiway everywhere** (`isTaxiway` in `src/transform/element.ts`). JFK tags the routes around
+  its piers `aeroway=taxilane`. Reading only `taxiway` left them off the map and put 27 of its stands at the wrong end
+  of their line. `aeroway=concourse` is not read: Hong Kong's five all lie inside its Terminal 1, so they would only cut
+  that terminal into pieces.
+- **A stand line named after several stands is shared, not a stand.** `F04;H41` in Vienna is the stretch both lines run
+  over. It is left out of the stands when every stand it names is mapped on its own, and kept otherwise, so no stand is
+  lost. `standLines` still answers it, because the line is painted.
 - **A displaced threshold is added, not folded in.** `coordinates` is the landing threshold and always was. The backend's
   runway starts at the pavement instead, and `displacedThreshold.runwayStart` and `length` are what it needs to say so.
   Mappers tag the main piece `displaced_threshold` as well now and then (07C/25C in Hong Kong), which is why the longest

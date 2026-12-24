@@ -17,9 +17,12 @@ describe("areaQuery", () => {
     expect(query).toContain("(.a; .feat;);");
   });
 
-  it.each(["runway", "terminal", "parking_position", "gate", "taxiway"])("collects aeroway=%s", (feature) => {
-    expect(query).toContain(`nwr(area.f)["aeroway"="${feature}"];`);
-  });
+  it.each(["runway", "terminal", "parking_position", "gate", "taxiway", "taxilane"])(
+    "collects aeroway=%s",
+    (feature) => {
+      expect(query).toContain(`nwr(area.f)["aeroway"="${feature}"];`);
+    },
+  );
 
   it("asks for geometry, not bare references", () => {
     expect(query).toContain("out geom;");

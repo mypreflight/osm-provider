@@ -43,6 +43,11 @@ export function elementRing(element: OsmElement): Coordinates[] | undefined {
   return elementRings(element)[0];
 }
 
+/** A taxilane is the taxiway between the stands. Mappers use either value for it, so both are read as one. */
+export function isTaxiway(aeroway: string | undefined): boolean {
+  return aeroway === "taxiway" || aeroway === "taxilane";
+}
+
 export function humanText(tags: OsmTags): string | undefined {
   const text = (tags.description ?? tags.note ?? "").trim();
 
