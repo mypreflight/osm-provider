@@ -46,12 +46,19 @@ describe("taxiways", () => {
     ]);
   });
 
+  it("reads a taxilane as a taxiway", () => {
+    expect(build("taxiways", taxiway({ aeroway: "taxilane", ref: "TL 40" }))).toMatchObject([
+      { name: "TL 40", inUse: true },
+    ]);
+  });
+
   it("reads a one-way taxiway", () => {
     expect(build("taxiways", taxiway({ oneway: "yes" }))[0].oneWay).toBe(true);
   });
 
   it.each([
     ["disused alone", { "disused:aeroway": "taxiway" }],
+    ["disused, once a taxilane", { "disused:aeroway": "taxilane" }],
     ["disused and still tagged a taxiway", { aeroway: "taxiway", "disused:aeroway": "taxiway" }],
   ])("reports a taxiway %s as not in use", (_label, tags) => {
     expect(build("taxiways", way(tags, TAXIWAY_PATH))[0].inUse).toBe(false);
