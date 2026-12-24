@@ -376,15 +376,15 @@
           },
           "length": {
             "type": "integer",
-            "description": "Metres, from the OSM `length` tag, or measured from one end of the pavement to the other when untagged."
+            "description": "Metres, from the OSM `length` tag, or measured from one end of the pavement to the other when untagged, or when the pavement shows the tag can't be metres. A tag in feet is converted."
           },
           "isLengthMeasured": {
             "type": "boolean",
-            "description": "True when nobody tagged the length and it was measured. Absent otherwise."
+            "description": "True when the length was measured, because nobody tagged it or the pavement contradicts the tag. Absent otherwise."
           },
           "width": {
             "type": "integer",
-            "description": "Metres, from the OSM `width` tag. Absent when untagged."
+            "description": "Metres, from the OSM `width` tag, converted when it is in feet. Absent when untagged."
           },
           "magneticHeading": {
             "type": "integer",

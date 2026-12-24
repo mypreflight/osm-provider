@@ -124,3 +124,42 @@ describe("runways OpenStreetMap doesn't measure", () => {
     expect(runway("27", runways)).toMatchObject({ coordinates: at(THRESHOLD_27), length: 3336 });
   });
 });
+
+describe("lengths and widths in feet", () => {
+  it("converts a length and a width that name their unit, as San Diego's do", () => {
+    const tags = { aeroway: "runway", ref: "09/27", length: "9400 ft", width: "200 ft" };
+    const [entry] = buildRunways([way(tags, [PAVEMENT_START, [0.0257, 0]])]);
+
+    expect(entry).toMatchObject({ length: 2865, width: 61 });
+    expect(entry).not.toHaveProperty("isLengthMeasured");
+  });
+
+  it.each([
+    ["9400 ft", 2865],
+    ["9400ft", 2865],
+    ["9400 feet", 2865],
+    ["9400'", 2865],
+    ["2865 m", 2865],
+    ["2865", 2865],
+  ])("reads a length of %s", (length, meters) => {
+    const [entry] = buildRunways([way({ aeroway: "runway", ref: "09/27", length }, [PAVEMENT_START, [0.0257, 0]])]);
+
+    expect(entry.length).toBe(meters);
+  });
+
+  it("measures the pavement when a bare number can't be metres, as at Los Angeles", () => {
+    const tags = { aeroway: "runway", ref: "07L/25R", length: "12091", width: "45" };
+    const runways = buildRunways([way(tags, [PAVEMENT_START, THRESHOLD_27])]);
+
+    for (const entry of runways) {
+      expect(entry).toMatchObject({ length: 3892, isLengthMeasured: true, width: 45 });
+    }
+  });
+
+  it("keeps a length somewhat longer than the pavement mapped", () => {
+    const [entry] = buildRunways([way({ ...MAIN, length: "4500" }, [THRESHOLD_09, THRESHOLD_27])]);
+
+    expect(entry.length).toBe(4500);
+    expect(entry).not.toHaveProperty("isLengthMeasured");
+  });
+});

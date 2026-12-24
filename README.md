@@ -181,6 +181,8 @@ Some things worth knowing when reading a payload:
   `F04;H41`, is not reported as a stand when both of them are mapped.
 - **A taxilane is a taxiway.** OpenStreetMap tags the routes between the stands `aeroway=taxilane` or
   `aeroway=taxiway`, depending on the mapper, so both are answered in `taxiways`.
+- **Lengths are in metres, whatever the tag says.** A runway tagged `9400 ft` is answered as 2865. A bare number at least
+  twice as long as the pavement can't be metres, so the pavement is measured instead and `isLengthMeasured` says so.
 - **A displaced threshold is reported beside the runway.** `coordinates` stays the landing threshold, and
   `displacedThreshold` says how many metres of pavement come before it and where that pavement starts.
 - **Ground detail carries the OpenStreetMap id**, such as `way/4887042`, so the backend can match an element it already
