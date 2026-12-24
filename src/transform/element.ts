@@ -2,6 +2,9 @@ import { assembleRings, planarRingArea, ringToCoordinates } from "../geo";
 import type { OsmElement, OsmTags } from "../osm.types";
 import type { Coordinates } from "../types";
 
+const METERS_PER_FOOT = 0.3048;
+const IN_FEET = /^\s*-?[\d.]+\s*(?:ft|feet|foot|['′])/i;
+
 export function toNumber(value: string | undefined): number | undefined {
   if (value === undefined) {
     return undefined;
@@ -12,10 +15,15 @@ export function toNumber(value: string | undefined): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-export function toInteger(value: string | undefined): number | undefined {
+/** OpenStreetMap measures in metres unless the tag names another unit, and American runways often say `9400 ft`. */
+export function toMeters(value: string | undefined): number | undefined {
   const parsed = toNumber(value);
 
-  return parsed === undefined ? undefined : Math.round(parsed);
+  if (parsed === undefined || value === undefined) {
+    return undefined;
+  }
+
+  return Math.round(IN_FEET.test(value) ? parsed * METERS_PER_FOOT : parsed);
 }
 
 export function nodeLocation(element: OsmElement): Coordinates | undefined {

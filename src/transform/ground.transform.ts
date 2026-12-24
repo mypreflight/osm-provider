@@ -37,7 +37,7 @@ import {
   type Taxiway,
   type Windsock,
 } from "../types";
-import { elementRing, elementRings, englishName, isTaxiway, nodeLocation, toInteger, toNumber } from "./element";
+import { elementRing, elementRings, englishName, isTaxiway, nodeLocation, toMeters, toNumber } from "./element";
 import { buildRunwayEnds, type RunwayEnd } from "./runway.transform";
 import { standName } from "./stand.transform";
 
@@ -384,7 +384,7 @@ function buildStopways({ elements, runwayEnds }: GroundContext): Stopway[] {
 
     if (!nearest || nearest.distance > STOPWAY_JOINED_WITHIN_METERS) return [];
 
-    const widths = [toInteger(tagsOf(element).width), nearest.runway.width].filter((value) => value !== undefined);
+    const widths = [toMeters(tagsOf(element).width), nearest.runway.width].filter((value) => value !== undefined);
     const width = widths.length > 0 ? Math.min(...widths) : null;
 
     return [{ id: osmId(element), runway: nearest.designator, width, path: nearest.path }];

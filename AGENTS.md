@@ -99,6 +99,12 @@ one should mean knowing the others.
   measured along the pavement and marked `isLengthMeasured`, so the backend never puts it over a surveyed one. A missing
   width is left out, never guessed: what to draw instead belongs to the web app. Pieces of one runway in one line (17/35
   in Philadelphia) are joined first, or the length and the thresholds would be those of one piece.
+- **A tag may be in feet.** San Diego is tagged `9400 ft`, and reading only the number stored a runway of 9.4 km; Miami and
+  Stockholm Skavsta were the same. `toMeters` converts a tag that names its unit, for lengths, widths and elevations. Los
+  Angeles is tagged a bare `12091`, which is feet too but leaves the displaced pavement out, so converting it would
+  give a wrong length. A length at least twice the pavement's is therefore treated as untagged: it is measured and
+  marked `isLengthMeasured`, which keeps the backend from putting it over a corrected one. Tagged lengths do run up to
+  a third longer than what is mapped, so don't lower that factor to catch more.
 - **Elements keep their OpenStreetMap id and nothing is drawn here.** The backend matches a later pull by `id`, so an
   element someone moved by hand is recognised. Line widths, smoothing and label places belong to the web app.
 - **No terminal building is dropped.** `assembleAirportData` reports a terminal when a stand or gate belongs to it, or
