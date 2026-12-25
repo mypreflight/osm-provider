@@ -1,5 +1,5 @@
-# By default, the backs team reviews every change
-*                    @mypreflight/backs
+# By default, the developers team reviews every change
+*                    @mypreflight/developers
 
 # Files and directories required to be reviewed by the admins
 /.github/            @mypreflight/admins
