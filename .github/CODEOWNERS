@@ -1,0 +1,15 @@
+# By default, the developers team reviews every change
+*                    @mypreflight/developers
+
+# Files and directories required to be reviewed by the admins
+/.github/            @mypreflight/admins
+/docker/             @mypreflight/admins
+/infra/              @mypreflight/admins
+/.dockerignore       @mypreflight/admins
+/.env.dist           @mypreflight/admins
+/.gitignore          @mypreflight/admins
+/biome.json          @mypreflight/admins
+/compose.yaml        @mypreflight/admins
+/Dockerfile          @mypreflight/admins
+/tsconfig.json       @mypreflight/admins
+/tsconfig.tests.json @mypreflight/admins
