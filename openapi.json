@@ -895,6 +895,7 @@
           "inUse",
           "oneWay",
           "maxWingspan",
+          "maxWingspanTag",
           "color",
           "path"
         ],
@@ -929,10 +930,22 @@
               "number",
               "null"
             ],
-            "description": "Metres, from the OSM `maxspan` tag. Null when untagged, which is not evidence of no limit.",
+            "description": "Metres, from the OSM `maxspan` tag, else `clearance`. Null when neither can be read, which is not evidence of no limit.",
             "examples": [
               36
             ]
+          },
+          "maxWingspanTag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "maxspan",
+              "clearance",
+              null
+            ],
+            "description": "The OSM tag `maxWingspan` was read from. Null when `maxWingspan` is."
           },
           "color": {
             "type": [

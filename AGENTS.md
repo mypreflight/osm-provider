@@ -87,6 +87,10 @@ one should mean knowing the others.
   its piers `aeroway=taxilane`. Reading only `taxiway` left them off the map and put 27 of its stands at the wrong end
   of their line. `aeroway=concourse` is not read: Hong Kong's five all lie inside its Terminal 1, so they would only cut
   that terminal into pieces.
+- **A taxiway's wingspan limit has two tags.** Frankfurt uses `maxspan`; the OSM wiki documents `clearance`. `maxspan` wins
+  when both can be read, and `maxWingspanTag` says which one it was. A missing decimal point (`650`) is mended in
+  `maxspan` only, and feet are rounded down, so a limit never allows a larger aircraft than was tagged. `width` is the
+  pavement, not a limit. A taxiway without a limit is unknown, not unlimited.
 - **A stand line named after several stands is shared, not a stand.** `F04;H41` in Vienna is the stretch both lines run
   over. It is left out of the stands when every stand it names is mapped on its own, and kept otherwise, so no stand is
   lost. `standLines` still answers it, because the line is painted.

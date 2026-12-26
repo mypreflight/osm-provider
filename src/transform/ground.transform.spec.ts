@@ -42,7 +42,15 @@ describe("sections", () => {
 describe("taxiways", () => {
   it("claims nothing OpenStreetMap does not say", () => {
     expect(build("taxiways", way({ aeroway: "taxiway" }, TAXIWAY_PATH))).toMatchObject([
-      { name: null, inUse: true, oneWay: false, maxWingspan: null, color: null, path: TAXIWAY_PATH.map(at) },
+      {
+        name: null,
+        inUse: true,
+        oneWay: false,
+        maxWingspan: null,
+        maxWingspanTag: null,
+        color: null,
+        path: TAXIWAY_PATH.map(at),
+      },
     ]);
   });
 
@@ -72,6 +80,28 @@ describe("taxiways", () => {
     ["wide", null],
   ])("reads the wingspan limit %s as %s", (maxspan, expected) => {
     expect(build("taxiways", taxiway({ maxspan }))[0].maxWingspan).toBe(expected);
+  });
+
+  it.each<[OsmTags, number | null, string | null]>([
+    [{ maxspan: "36" }, 36, "maxspan"],
+    [{ clearance: "65" }, 65, "clearance"],
+    [{ clearance: "24,5 m" }, 24.5, "clearance"],
+    [{ maxspan: "36", clearance: "65" }, 36, "maxspan"],
+    [{ maxspan: "wide", clearance: "65" }, 65, "clearance"],
+    [{ clearance: "650" }, null, null],
+    [{ clearance: "4.5" }, null, null],
+    [{ clearance: "yes" }, null, null],
+    [{ width: "23" }, null, null],
+  ])("reads the wingspan limit of %j as %s from %s", (tags, maxWingspan, maxWingspanTag) => {
+    expect(build("taxiways", taxiway(tags))[0]).toMatchObject({ maxWingspan, maxWingspanTag });
+  });
+
+  it.each([
+    ["maxspan", "118 ft", 35.9],
+    ["clearance", "213 ft", 64.9],
+    ["clearance", "118'", 35.9],
+  ])("converts a %s of %s to metres, rounded down so it never allows more", (tag, value, expected) => {
+    expect(build("taxiways", taxiway({ [tag]: value }))[0].maxWingspan).toBe(expected);
   });
 
   it.each([
