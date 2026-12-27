@@ -174,11 +174,15 @@ export interface MappedPoint extends MappedElement {
   coordinates: Coordinates;
 }
 
+/** The OSM tag a taxiway's wingspan limit was read from. */
+export type WingspanTag = "maxspan" | "clearance";
+
 export interface Taxiway extends MappedElement {
   name: string | null;
   inUse: boolean;
   oneWay: boolean;
   maxWingspan: number | null;
+  maxWingspanTag: WingspanTag | null;
   color: TaxiwayColor | null;
   path: Coordinates[];
 }

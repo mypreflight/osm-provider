@@ -2,8 +2,8 @@ import { assembleRings, planarRingArea, ringToCoordinates } from "../geo";
 import type { OsmElement, OsmTags } from "../osm.types";
 import type { Coordinates } from "../types";
 
-const METERS_PER_FOOT = 0.3048;
-const IN_FEET = /^\s*-?[\d.]+\s*(?:ft|feet|foot|['′])/i;
+export const METERS_PER_FOOT = 0.3048;
+export const IN_FEET = /^\s*-?[\d.]+\s*(?:ft|feet|foot|['′])/i;
 
 export function toNumber(value: string | undefined): number | undefined {
   if (value === undefined) {

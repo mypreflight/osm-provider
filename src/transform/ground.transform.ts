@@ -36,13 +36,26 @@ import {
   TAXIWAY_COLORS,
   type Taxiway,
   type Windsock,
+  type WingspanTag,
 } from "../types";
-import { elementRing, elementRings, englishName, isTaxiway, nodeLocation, toMeters, toNumber } from "./element";
+import {
+  elementRing,
+  elementRings,
+  englishName,
+  IN_FEET,
+  isTaxiway,
+  METERS_PER_FOOT,
+  nodeLocation,
+  toMeters,
+  toNumber,
+} from "./element";
 import { buildRunwayEnds, type RunwayEnd } from "./runway.transform";
 import { standName } from "./stand.transform";
 
 /** No aircraft is narrower or wider than this, so a tag beyond it was mistyped. */
 const WINGSPAN_RANGE_METERS = [10, 100] as const;
+
+const WINGSPAN_TAGS: WingspanTag[] = ["maxspan", "clearance"];
 
 const HOLDING_POINT_ON_TAXIWAY_METERS = 5;
 const HOLDING_POINT_NAMED_WITHIN_METERS = 30;
@@ -107,16 +120,36 @@ function mappedPoints(elements: OsmElement[]): MappedPoint[] {
 }
 
 /** `36.0` and `36,0` both occur in Frankfurt, and so does `650` for 65 metres. */
-function maxWingspanOf(tags: OsmTags): number | null {
-  const tagged = toNumber(tags.maxspan?.replace(",", "."));
+function wingspanFrom(tag: WingspanTag, value: string | undefined): number | null {
+  const tagged = toNumber(value?.replace(",", "."));
 
-  if (tagged === undefined) {
+  if (tagged === undefined || value === undefined) {
     return null;
   }
 
-  const meters = tagged > WINGSPAN_RANGE_METERS[1] ? tagged / 10 : tagged;
+  if (IN_FEET.test(value.replace(",", "."))) {
+    return withinWingspanRange(Math.floor(tagged * METERS_PER_FOOT * 10) / 10);
+  }
 
+  // The missing decimal point is only known from `maxspan`. In `clearance` a large number may mean something else.
+  return withinWingspanRange(tag === "maxspan" && tagged > WINGSPAN_RANGE_METERS[1] ? tagged / 10 : tagged);
+}
+
+function withinWingspanRange(meters: number): number | null {
   return isWithin(meters, WINGSPAN_RANGE_METERS) ? meters : null;
+}
+
+/** `clearance` is what the OSM wiki documents, `maxspan` what Frankfurt uses. The first one that can be read counts. */
+function wingspanLimitOf(tags: OsmTags): Pick<Taxiway, "maxWingspan" | "maxWingspanTag"> {
+  for (const tag of WINGSPAN_TAGS) {
+    const maxWingspan = wingspanFrom(tag, tags[tag]);
+
+    if (maxWingspan !== null) {
+      return { maxWingspan, maxWingspanTag: tag };
+    }
+  }
+
+  return { maxWingspan: null, maxWingspanTag: null };
 }
 
 function buildTaxiway(element: OsmElement): Taxiway | undefined {
@@ -137,7 +170,7 @@ function buildTaxiway(element: OsmElement): Taxiway | undefined {
     name,
     inUse: !isDisused,
     oneWay: tags.oneway === "yes",
-    maxWingspan: maxWingspanOf(tags),
+    ...wingspanLimitOf(tags),
     color: TAXIWAY_COLORS.find((color) => colorText.includes(color)) ?? null,
     path,
   };

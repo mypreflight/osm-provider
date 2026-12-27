@@ -24,6 +24,7 @@ Feature: Pulling the ground detail of an airport chart
               "inUse": true,
               "oneWay": true,
               "maxWingspan": 36,
+              "maxWingspanTag": "maxspan",
               "color": null,
               "path": [
                 { "longitude": 12.3475, "latitude": 45.503 },
@@ -36,6 +37,7 @@ Feature: Pulling the ground detail of an airport chart
               "inUse": false,
               "oneWay": false,
               "maxWingspan": null,
+              "maxWingspanTag": null,
               "color": null,
               "path": [
                 { "longitude": 12.351, "latitude": 45.503 },
